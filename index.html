@@ -3,621 +3,508 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>FinTrack</title>
-
-  <!-- PWA META -->
+  <title>FinTrack 💰</title>
   <meta name="theme-color" content="#1e293b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="FinTrack" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="description" content="Controle seus gastos de forma simples e inteligente" />
-
-  <!-- PWA ICONS (inline SVG as data URI) -->
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='120' fill='%231e293b'/%3E%3Ctext x='256' y='340' font-size='280' text-anchor='middle'%3E💰%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='120' fill='%231e293b'/%3E%3Ctext x='256' y='340' font-size='280' text-anchor='middle'%3E💰%3C/text%3E%3C/svg%3E" />
-
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-    #root { height: 100%; }
-    input, select, textarea, button { font-family: inherit; }
+    html, body { height: 100%; background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
     ::-webkit-scrollbar { display: none; }
-    * { -webkit-tap-highlight-color: transparent; }
-  </style>
+    input, select, textarea, button { font-family: inherit; }
 
-  <!-- Recharts + React via CDN -->
-  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
-  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/recharts/2.8.0/Recharts.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+    .app { max-width: 430px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; background: #f1f5f9; }
+
+    /* HEADER */
+    .header { background: linear-gradient(135deg, #1e293b, #1e3a5f); padding: 48px 16px 16px; position: sticky; top: 0; z-index: 100; }
+    .header-row { display: flex; justify-content: space-between; align-items: center; }
+    .header-brand { color: #94a3b8; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 2px; }
+    .header-title { color: #fff; font-weight: 800; font-size: 18px; }
+    .btn-add { background: linear-gradient(135deg, #3B82F6, #8B5CF6); border: none; border-radius: 14px; padding: 10px 16px; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: 0 4px 14px rgba(59,130,246,.4); }
+
+    /* CONTENT */
+    .content { flex: 1; overflow-y: auto; padding-bottom: 80px; }
+
+    /* BOTTOM NAV */
+    .nav { background: #fff; border-top: 1px solid #e2e8f0; display: flex; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; z-index: 100; }
+    .nav-btn { flex: 1; border: none; background: transparent; padding: 10px 0 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .nav-icon { font-size: 22px; line-height: 1; }
+    .nav-label { font-size: 10px; font-weight: 700; color: #94a3b8; }
+    .nav-label.active { color: #3B82F6; }
+    .nav-dot { width: 20px; height: 3px; background: linear-gradient(90deg,#3B82F6,#8B5CF6); border-radius: 99px; }
+
+    /* CARDS */
+    .card { background: #fff; border-radius: 20px; padding: 16px; box-shadow: 0 2px 12px rgba(0,0,0,.06); margin: 0 16px 14px; }
+    .card-dark { background: linear-gradient(145deg,#1e293b,#0f172a); border-radius: 24px; padding: 20px; box-shadow: 0 8px 32px rgba(0,0,0,.2); margin: 0 16px 14px; }
+
+    /* HERO */
+    .hero-label { color: #94a3b8; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+    .hero-value { color: #fff; font-size: 38px; font-weight: 900; margin-bottom: 14px; line-height: 1; }
+    .progress-bg { background: #334155; border-radius: 99px; height: 6px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 99px; transition: width .5s; }
+    .hero-sub { color: #64748b; font-size: 11px; margin: 6px 0 16px; }
+    .hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .hero-box { background: rgba(255,255,255,.08); border-radius: 14px; padding: 12px; }
+    .hero-box-label { color: rgba(255,255,255,.5); font-size: 11px; font-weight: 600; margin-bottom: 2px; }
+    .hero-box-val { color: #fff; font-size: 17px; font-weight: 800; }
+
+    /* PIE CHART */
+    .pie-wrap { position: relative; width: 160px; height: 160px; margin: 0 auto 12px; }
+    .pie-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+    .pie-center-val { font-size: 13px; font-weight: 800; color: #1e293b; }
+    .pie-center-label { font-size: 10px; color: #94a3b8; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .legend-text { font-size: 11px; color: #64748b; font-weight: 600; }
+
+    /* ALERT */
+    .alert { margin: 0 16px 12px; border-radius: 16px; padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
+    .alert-icon { font-size: 24px; }
+    .alert-title { color: #fff; font-weight: 800; font-size: 13px; }
+    .alert-sub { color: rgba(255,255,255,.85); font-size: 11px; }
+
+    /* EXPENSE ITEM */
+    .expense-list { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+    .expense-item { background: #fff; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+    .expense-icon { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+    .expense-desc { font-size: 14px; font-weight: 700; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .expense-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+    .expense-val { font-size: 15px; font-weight: 800; color: #1e293b; text-align: right; }
+    .expense-date { font-size: 11px; color: #94a3b8; text-align: right; margin-top: 2px; }
+    .pill { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+    .badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
+
+    /* MODAL */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 200; display: flex; align-items: flex-end; }
+    .modal-box { background: #f8fafc; width: 100%; border-radius: 24px 24px 0 0; padding: 20px 16px 40px; max-height: 92vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .modal-title { font-size: 18px; font-weight: 900; color: #1e293b; }
+    .modal-close { background: #e2e8f0; border: none; border-radius: 99px; width: 32px; height: 32px; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .tab-toggle { background: #e2e8f0; border-radius: 14px; padding: 4px; display: flex; margin-bottom: 16px; }
+    .tab-btn { flex: 1; border: none; border-radius: 11px; padding: 10px 0; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .2s; }
+    .tab-btn.on { background: #fff; color: #1e293b; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+    .tab-btn.off { background: transparent; color: #64748b; }
+    .field { width: 100%; border: 2px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; font-size: 14px; outline: none; background: #fff; margin-bottom: 10px; }
+    .field:focus { border-color: #3B82F6; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .grid2 .field { margin-bottom: 0; }
+    .btn-primary { width: 100%; border: none; border-radius: 14px; padding: 15px 0; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; margin-top: 4px; }
+    .btn-save { width: 100%; border: none; border-radius: 16px; padding: 16px 0; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; background: linear-gradient(135deg,#10B981,#3B82F6); }
+
+    /* GOALS */
+    .goal-row { margin-bottom: 14px; }
+    .goal-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .goal-name { font-size: 13px; font-weight: 700; }
+    .goal-spent { font-size: 11px; color: #94a3b8; }
+
+    /* INSTALL BANNER */
+    .install-banner { margin: 0 16px 12px; background: linear-gradient(135deg,#3B82F6,#8B5CF6); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+    .install-text { flex: 1; }
+    .install-title { color: #fff; font-weight: 800; font-size: 13px; }
+    .install-sub { color: rgba(255,255,255,.8); font-size: 11px; margin-top: 1px; }
+    .install-btn { background: #fff; border: none; border-radius: 10px; padding: 7px 12px; color: #3B82F6; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap; }
+
+    /* TOAST */
+    .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 10px 22px; border-radius: 99px; font-size: 13px; font-weight: 700; z-index: 9999; white-space: nowrap; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+
+    /* EMPTY */
+    .empty { text-align: center; padding: 60px 0; color: #94a3b8; }
+    .empty-icon { font-size: 44px; margin-bottom: 8px; }
+
+    /* INFO BOX */
+    .info-box { border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+
+    /* DELETE BTN */
+    .del-btn { background: none; border: none; color: #cbd5e1; font-size: 16px; cursor: pointer; padding: 0; margin-top: 2px; }
+    .del-confirm { display: flex; gap: 4px; margin-top: 4px; }
+    .del-yes { background: #EF4444; border: none; border-radius: 6px; padding: 3px 7px; color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .del-no  { background: #e2e8f0; border: none; border-radius: 6px; padding: 3px 7px; color: #64748b; font-size: 11px; font-weight: 700; cursor: pointer; }
+  </style>
 </head>
 <body>
-<div id="root"></div>
+<div id="app"></div>
 
-<!-- SERVICE WORKER REGISTRATION -->
 <script>
-if ('serviceWorker' in navigator) {
-  const swCode = `
-    const CACHE = 'fintrack-v1';
-    const ASSETS = ['/'];
-    self.addEventListener('install', e => {
-      e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
-      self.skipWaiting();
-    });
-    self.addEventListener('activate', e => {
-      e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));
-      self.clients.claim();
-    });
-    self.addEventListener('fetch', e => {
-      if (e.request.method !== 'GET') return;
-      e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
-    });
-  `;
-  const blob = new Blob([swCode], { type: 'application/javascript' });
-  const swUrl = URL.createObjectURL(blob);
-  navigator.serviceWorker.register(swUrl).catch(() => {});
-}
-
-// PWA MANIFEST inline
+// ── PWA SETUP ─────────────────────────────────────────────────────────────────
 const manifest = {
-  name: "FinTrack — Controle de Gastos",
-  short_name: "FinTrack",
-  description: "Controle seus gastos de forma simples e inteligente",
-  start_url: ".",
-  display: "standalone",
-  background_color: "#f1f5f9",
-  theme_color: "#1e293b",
-  orientation: "portrait",
-  icons: [
-    { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='120' fill='%231e293b'/%3E%3Ctext x='256' y='340' font-size='280' text-anchor='middle'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E", sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
-  ]
+  name:"FinTrack — Controle de Gastos", short_name:"FinTrack",
+  start_url:".", display:"standalone", background_color:"#f1f5f9", theme_color:"#1e293b",
+  icons:[{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='120' fill='%231e293b'/%3E%3Ctext x='256' y='340' font-size='280' text-anchor='middle'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E",sizes:"512x512",type:"image/svg+xml",purpose:"any maskable"}]
 };
-const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-const manifestUrl = URL.createObjectURL(manifestBlob);
-const link = document.createElement('link');
-link.rel = 'manifest'; link.href = manifestUrl;
-document.head.appendChild(link);
-</script>
+const mBlob = new Blob([JSON.stringify(manifest)],{type:"application/manifest+json"});
+const mLink = document.createElement("link"); mLink.rel="manifest"; mLink.href=URL.createObjectURL(mBlob);
+document.head.appendChild(mLink);
 
-<script type="text/babel">
-const { useState, useEffect, useRef } = React;
-const { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } = Recharts;
+if("serviceWorker" in navigator){
+  const sw=`const C="ft-v1";self.addEventListener("install",e=>{self.skipWaiting();});self.addEventListener("activate",e=>{self.clients.claim();});self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));});`;
+  navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw],{type:"application/javascript"}))).catch(()=>{});
+}
 
 // ── DATA ──────────────────────────────────────────────────────────────────────
 const CAT = {
-  prazeres: { label:"Prazeres",     emoji:"🎉", from:"#F97316", to:"#FB923C", light:"#FFF7ED", text:"#C2410C" },
-  fixos:    { label:"Gastos Fixos", emoji:"🏠", from:"#3B82F6", to:"#60A5FA", light:"#EFF6FF", text:"#1D4ED8" },
-  educacao: { label:"Educação",     emoji:"📚", from:"#8B5CF6", to:"#A78BFA", light:"#F5F3FF", text:"#6D28D9" },
-  saude:    { label:"Saúde",        emoji:"💚", from:"#10B981", to:"#34D399", light:"#ECFDF5", text:"#065F46" },
-  conforto: { label:"Conforto",     emoji:"✨", from:"#EC4899", to:"#F472B6", light:"#FDF2F8", text:"#9D174D" },
+  prazeres:{label:"Prazeres",     emoji:"🎉",from:"#F97316",to:"#FB923C",light:"#FFF7ED",text:"#C2410C"},
+  fixos:   {label:"Gastos Fixos", emoji:"🏠",from:"#3B82F6",to:"#60A5FA",light:"#EFF6FF",text:"#1D4ED8"},
+  educacao:{label:"Educação",     emoji:"📚",from:"#8B5CF6",to:"#A78BFA",light:"#F5F3FF",text:"#6D28D9"},
+  saude:   {label:"Saúde",        emoji:"💚",from:"#10B981",to:"#34D399",light:"#ECFDF5",text:"#065F46"},
+  conforto:{label:"Conforto",     emoji:"✨",from:"#EC4899",to:"#F472B6",light:"#FDF2F8",text:"#9D174D"},
 };
-
-const STORAGE_KEY = "fintrack_data_v1";
-
-function loadData() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return null;
-}
-
-function saveData(expenses, goals, apiKey) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ expenses, goals, apiKey })); } catch {}
-}
-
-const DEFAULT_EXPENSES = [
-  { id:1, desc:"Netflix",       value:55.90,  cat:"prazeres", type:"credito", sub:"assinatura", date:"2026-06-01", recurring:true  },
-  { id:2, desc:"Spotify",       value:21.90,  cat:"prazeres", type:"credito", sub:"assinatura", date:"2026-06-01", recurring:true  },
-  { id:3, desc:"Aluguel",       value:1800,   cat:"fixos",    type:"debito",  sub:"automatico", date:"2026-06-05", recurring:true  },
-  { id:4, desc:"Academia",      value:120,    cat:"saude",    type:"debito",  sub:"automatico", date:"2026-06-10", recurring:true  },
-  { id:5, desc:"Mercado",       value:340,    cat:"fixos",    type:"debito",  sub:"normal",     date:"2026-06-12", recurring:false },
-  { id:6, desc:"iPhone (3/12)", value:416.58, cat:"conforto", type:"credito", sub:"parcelado",  date:"2026-06-15", recurring:true, inst:{cur:3,tot:12} },
-  { id:7, desc:"Curso React",   value:199,    cat:"educacao", type:"credito", sub:"normal",     date:"2026-06-18", recurring:false },
-  { id:8, desc:"Farmácia",      value:87.50,  cat:"saude",    type:"debito",  sub:"normal",     date:"2026-06-20", recurring:false },
-  { id:9, desc:"Restaurante",   value:145,    cat:"prazeres", type:"debito",  sub:"normal",     date:"2026-06-22", recurring:false },
+const SKEY = "fintrack_v2";
+const DEFAULT_EXP = [
+  {id:1,desc:"Netflix",      val:55.90, cat:"prazeres",type:"credito",sub:"assinatura",date:"2026-06-01",inst:null},
+  {id:2,desc:"Spotify",      val:21.90, cat:"prazeres",type:"credito",sub:"assinatura",date:"2026-06-01",inst:null},
+  {id:3,desc:"Aluguel",      val:1800,  cat:"fixos",   type:"debito", sub:"automatico",date:"2026-06-05",inst:null},
+  {id:4,desc:"Academia",     val:120,   cat:"saude",   type:"debito", sub:"automatico",date:"2026-06-10",inst:null},
+  {id:5,desc:"Mercado",      val:340,   cat:"fixos",   type:"debito", sub:"normal",    date:"2026-06-12",inst:null},
+  {id:6,desc:"iPhone (3/12)",val:416.58,cat:"conforto",type:"credito",sub:"parcelado", date:"2026-06-15",inst:{cur:3,tot:12}},
+  {id:7,desc:"Curso React",  val:199,   cat:"educacao",type:"credito",sub:"normal",    date:"2026-06-18",inst:null},
+  {id:8,desc:"Farmácia",     val:87.50, cat:"saude",   type:"debito", sub:"normal",    date:"2026-06-20",inst:null},
+  {id:9,desc:"Restaurante",  val:145,   cat:"prazeres",type:"debito", sub:"normal",    date:"2026-06-22",inst:null},
 ];
+const DEFAULT_GOALS = {teto:4500,cats:{prazeres:500,fixos:2500,educacao:300,saude:300,conforto:600}};
 
-const DEFAULT_GOALS = {
-  teto: 4500,
-  cats: { prazeres:500, fixos:2500, educacao:300, saude:300, conforto:600 },
+function load(){try{const r=localStorage.getItem(SKEY);return r?JSON.parse(r):null;}catch{return null;}}
+function save(d){try{localStorage.setItem(SKEY,JSON.stringify(d));}catch{}}
+
+const saved = load();
+let STATE = {
+  tab: "dashboard",
+  expenses: saved?.expenses || DEFAULT_EXP,
+  goals: saved?.goals || DEFAULT_GOALS,
+  apiKey: saved?.apiKey || "",
+  modal: false,
+  modalMode: "ia",
+  toast: null,
+  confirmDel: null,
+  installPrompt: null,
+  showInstall: false,
+  showIOSBanner: false,
+  form: {desc:"",val:"",cat:"fixos",type:"debito",sub:"normal",date:today(),instTot:""},
+  iaText: "",
+  iaLoading: false,
 };
 
-const fmt       = v => v.toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
-const todayStr  = () => new Date().toISOString().split("T")[0];
-const monthName = new Date().toLocaleDateString("pt-BR", { month:"long", year:"numeric" });
+function persist(){save({expenses:STATE.expenses,goals:STATE.goals,apiKey:STATE.apiKey});}
+function today(){return new Date().toISOString().split("T")[0];}
+function fmt(v){return (+v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});}
+const monthName = new Date().toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
 
-// ── UTILS ─────────────────────────────────────────────────────────────────────
-function GradBar({ value, max, from, to, height=7 }) {
-  const pct = Math.min((value/max)*100, 100);
-  return (
-    <div style={{background:"#e2e8f0", borderRadius:99, height, overflow:"hidden"}}>
-      <div style={{height:"100%", width:`${pct}%`, background:`linear-gradient(90deg,${from},${to})`, borderRadius:99, transition:"width .5s ease"}} />
-    </div>
-  );
-}
+// Install prompt
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();STATE.installPrompt=e;STATE.showInstall=true;render();});
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.navigator.standalone;
+if(isIOS&&!localStorage.getItem("ft_ios")){setTimeout(()=>{STATE.showIOSBanner=true;render();},2000);}
 
-function CatPill({ cat }) {
-  const c = CAT[cat];
-  return <span style={{background:c.light, color:c.text, fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:99}}>{c.emoji} {c.label}</span>;
-}
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render(){
+  const s = STATE;
+  const root = document.getElementById("app");
 
-function SubBadge({ sub, inst }) {
-  if (sub === "normal") return null;
-  const map = { automatico:["⚡","#FEF3C7","#92400E"], assinatura:["🔄","#EDE9FE","#5B21B6"], parcelado:["📦","#FCE7F3","#9D174D"] };
-  const [icon, bg, color] = map[sub];
-  return <span style={{background:bg, color, fontSize:10, fontWeight:700, padding:"2px 7px", borderRadius:99, marginLeft:4}}>{icon}{inst ? ` ${inst.cur}/${inst.tot}x` : ""}</span>;
-}
+  const total   = s.expenses.reduce((a,e)=>a+e.val,0);
+  const debito  = s.expenses.filter(e=>e.type==="debito").reduce((a,e)=>a+e.val,0);
+  const credito = s.expenses.filter(e=>e.type==="credito").reduce((a,e)=>a+e.val,0);
+  const pct     = Math.min((total/s.goals.teto)*100,100);
+  const barClr  = pct>=100?"#EF4444":pct>=80?"#F59E0B":"#3B82F6";
+  const HEADERS = {dashboard:"Olá 👋",debito:"🏦 Débito",credito:"💳 Crédito",metas:"🎯 Metas",config:"⚙️ Config"};
 
-function Toast({ msg, onDone }) {
-  useEffect(() => { const t = setTimeout(onDone, 2500); return () => clearTimeout(t); }, []);
-  return (
-    <div style={{position:"fixed", bottom:90, left:"50%", transform:"translateX(-50%)", background:"#1e293b", color:"#fff", padding:"10px 22px", borderRadius:99, fontSize:13, fontWeight:700, zIndex:9999, whiteSpace:"nowrap", boxShadow:"0 6px 24px rgba(0,0,0,.3)"}}>
-      {msg}
-    </div>
-  );
-}
-
-// ── INSTALL BANNER ────────────────────────────────────────────────────────────
-function InstallBanner() {
-  const [deferredPrompt, setDeferred] = useState(null);
-  const [show, setShow] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
-  const [showIOS, setShowIOS] = useState(false);
-
-  useEffect(() => {
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.navigator.standalone;
-    setIsIOS(ios);
-    if (ios) {
-      const dismissed = localStorage.getItem("ft_ios_banner");
-      if (!dismissed) setTimeout(() => setShowIOS(true), 2000);
-    }
-    window.addEventListener("beforeinstallprompt", e => {
-      e.preventDefault(); setDeferred(e); setShow(true);
+  // PIE CHART SVG
+  function pieChart(){
+    const items = Object.entries(CAT).map(([k,c])=>({
+      k,c,val:s.expenses.filter(e=>e.cat===k).reduce((a,e)=>a+e.val,0)
+    })).filter(x=>x.val>0);
+    if(!items.length) return `<p style="text-align:center;color:#94a3b8;padding:20px 0">Sem gastos ainda</p>`;
+    const tot = items.reduce((a,x)=>a+x.val,0);
+    const cx=80,cy=80,r=60,ri=38;
+    let angle=-Math.PI/2, paths="";
+    items.forEach(x=>{
+      const slice=(x.val/tot)*2*Math.PI;
+      const x1=cx+r*Math.cos(angle), y1=cy+r*Math.sin(angle);
+      const x2=cx+r*Math.cos(angle+slice), y2=cy+r*Math.sin(angle+slice);
+      const xi1=cx+ri*Math.cos(angle), yi1=cy+ri*Math.sin(angle);
+      const xi2=cx+ri*Math.cos(angle+slice), yi2=cy+ri*Math.sin(angle+slice);
+      const lg=slice>Math.PI?1:0;
+      paths+=`<path d="M${xi1},${yi1} L${x1},${y1} A${r},${r} 0 ${lg},1 ${x2},${y2} L${xi2},${yi2} A${ri},${ri} 0 ${lg},0 ${xi1},${yi1}" fill="${x.c.from}" />`;
+      angle+=slice;
     });
-  }, []);
-
-  if (showIOS) return (
-    <div style={{margin:"0 16px 12px", background:"linear-gradient(135deg,#1e293b,#1e3a5f)", borderRadius:16, padding:"12px 14px", display:"flex", alignItems:"flex-start", gap:10}}>
-      <span style={{fontSize:22, flexShrink:0}}>📲</span>
-      <div style={{flex:1}}>
-        <p style={{color:"#fff", fontWeight:800, fontSize:13, margin:"0 0 2px"}}>Instalar no iPhone</p>
-        <p style={{color:"#94a3b8", fontSize:11, margin:0}}>Toque em <strong style={{color:"#60A5FA"}}>Compartilhar</strong> → <strong style={{color:"#60A5FA"}}>"Adicionar à Tela de Início"</strong></p>
-      </div>
-      <button onClick={() => { setShowIOS(false); localStorage.setItem("ft_ios_banner","1"); }} style={{background:"none", border:"none", color:"#64748b", fontSize:18, cursor:"pointer", padding:0}}>×</button>
-    </div>
-  );
-
-  if (!show) return null;
-  return (
-    <div style={{margin:"0 16px 12px", background:"linear-gradient(135deg,#3B82F6,#8B5CF6)", borderRadius:16, padding:"12px 14px", display:"flex", alignItems:"center", gap:10}}>
-      <span style={{fontSize:22}}>📲</span>
-      <div style={{flex:1}}>
-        <p style={{color:"#fff", fontWeight:800, fontSize:13, margin:"0 0 1px"}}>Instalar o FinTrack</p>
-        <p style={{color:"rgba(255,255,255,.75)", fontSize:11, margin:0}}>Adicione à tela inicial como app</p>
-      </div>
-      <button onClick={async () => { deferredPrompt.prompt(); setShow(false); }} style={{background:"#fff", border:"none", borderRadius:10, padding:"7px 12px", color:"#3B82F6", fontWeight:800, fontSize:12, cursor:"pointer"}}>
-        Instalar
-      </button>
-    </div>
-  );
-}
-
-// ── ALERT ─────────────────────────────────────────────────────────────────────
-function Alert({ expenses, goals }) {
-  const total = expenses.reduce((s,e) => s+e.value, 0);
-  const pct   = (total/goals.teto)*100;
-  if (pct < 80) return null;
-  const over = pct >= 100;
-  return (
-    <div style={{margin:"0 16px 12px", borderRadius:16, padding:"12px 16px", background: over ? "linear-gradient(135deg,#EF4444,#DC2626)" : "linear-gradient(135deg,#F59E0B,#D97706)", display:"flex", alignItems:"center", gap:10, boxShadow:"0 4px 16px rgba(0,0,0,.15)"}}>
-      <span style={{fontSize:24}}>{over ? "🚨" : "⚠️"}</span>
-      <div>
-        <p style={{color:"#fff", fontWeight:800, fontSize:13, margin:0}}>{over ? "Teto ultrapassado!" : "Atenção: quase no limite"}</p>
-        <p style={{color:"rgba(255,255,255,.85)", fontSize:11, margin:0}}>{fmt(total)} de {fmt(goals.teto)} • {pct.toFixed(0)}%</p>
-      </div>
-    </div>
-  );
-}
-
-// ── DASHBOARD ─────────────────────────────────────────────────────────────────
-function Dashboard({ expenses, goals }) {
-  const total   = expenses.reduce((s,e) => s+e.value, 0);
-  const debito  = expenses.filter(e => e.type==="debito").reduce((s,e) => s+e.value, 0);
-  const credito = expenses.filter(e => e.type==="credito").reduce((s,e) => s+e.value, 0);
-  const pct     = Math.min((total/goals.teto)*100, 100);
-  const barColor = pct>=100 ? ["#EF4444","#DC2626"] : pct>=80 ? ["#F59E0B","#D97706"] : ["#3B82F6","#60A5FA"];
-
-  const pieData = Object.entries(CAT).map(([key,c]) => ({
-    name: c.label,
-    value: expenses.filter(e=>e.cat===key).reduce((s,e)=>s+e.value,0),
-    color: c.from, key
-  })).filter(d => d.value > 0);
-
-  return (
-    <div style={{padding:"0 0 110px"}}>
-      {/* Hero */}
-      <div style={{margin:"0 16px 14px", borderRadius:24, background:"linear-gradient(145deg,#1e293b,#0f172a)", padding:20, boxShadow:"0 8px 32px rgba(0,0,0,.2)"}}>
-        <p style={{color:"#94a3b8", fontSize:11, fontWeight:700, letterSpacing:2, textTransform:"uppercase", margin:"0 0 4px"}}>Total em {monthName}</p>
-        <p style={{color:"#fff", fontSize:38, fontWeight:900, margin:"0 0 14px", lineHeight:1}}>{fmt(total)}</p>
-        <GradBar value={total} max={goals.teto} from={barColor[0]} to={barColor[1]} height={6} />
-        <p style={{color:"#64748b", fontSize:11, margin:"6px 0 16px"}}>Teto {fmt(goals.teto)} • {pct.toFixed(0)}% usado</p>
-        <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:10}}>
-          {[{label:"🏦 Débito",val:debito},{label:"💳 Crédito",val:credito}].map(c => (
-            <div key={c.label} style={{background:"rgba(255,255,255,.08)", borderRadius:14, padding:12}}>
-              <p style={{color:"rgba(255,255,255,.5)", fontSize:11, fontWeight:600, margin:"0 0 2px"}}>{c.label}</p>
-              <p style={{color:"#fff", fontSize:17, fontWeight:800, margin:0}}>{fmt(c.val)}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Pie */}
-      <div style={{margin:"0 16px 14px", borderRadius:24, background:"#fff", padding:16, boxShadow:"0 2px 12px rgba(0,0,0,.06)"}}>
-        <p style={{fontWeight:800, fontSize:15, color:"#1e293b", margin:"0 0 4px"}}>Por categoria</p>
-        <ResponsiveContainer width="100%" height={200}>
-          <PieChart>
-            <Pie data={pieData} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="value" paddingAngle={4}>
-              {pieData.map(e => <Cell key={e.key} fill={e.color} />)}
-            </Pie>
-            <Tooltip formatter={v => fmt(v)} />
-          </PieChart>
-        </ResponsiveContainer>
-        <div style={{display:"flex", flexWrap:"wrap", gap:8, justifyContent:"center", marginTop:4}}>
-          {pieData.map(e => (
-            <div key={e.key} style={{display:"flex", alignItems:"center", gap:5}}>
-              <div style={{width:10, height:10, borderRadius:3, background:e.color}} />
-              <span style={{fontSize:11, color:"#64748b", fontWeight:600}}>{e.name}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Goals */}
-      <div style={{margin:"0 16px", borderRadius:24, background:"#fff", padding:16, boxShadow:"0 2px 12px rgba(0,0,0,.06)"}}>
-        <p style={{fontWeight:800, fontSize:15, color:"#1e293b", margin:"0 0 14px"}}>Metas por categoria</p>
-        <div style={{display:"flex", flexDirection:"column", gap:13}}>
-          {Object.entries(CAT).map(([key,c]) => {
-            const spent = expenses.filter(e=>e.cat===key).reduce((s,e)=>s+e.value,0);
-            const goal  = goals.cats[key];
-            return (
-              <div key={key}>
-                <div style={{display:"flex", justifyContent:"space-between", marginBottom:5}}>
-                  <span style={{fontSize:13, fontWeight:700, color:c.text}}>{c.emoji} {c.label}</span>
-                  <span style={{fontSize:11, color:"#94a3b8"}}>{fmt(spent)} / {fmt(goal)}</span>
-                </div>
-                <GradBar value={spent} max={goal} from={c.from} to={c.to} />
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── EXPENSE LIST ──────────────────────────────────────────────────────────────
-function ExpenseList({ expenses, filterType, onDelete }) {
-  const list = filterType ? expenses.filter(e => e.type===filterType) : expenses;
-  const [confirmId, setConfirmId] = useState(null);
-
-  if (!list.length) return (
-    <div style={{textAlign:"center", padding:"60px 0", color:"#94a3b8"}}>
-      <p style={{fontSize:44, margin:"0 0 8px"}}>🧾</p>
-      <p style={{fontSize:14, fontWeight:600}}>Nenhum gasto ainda</p>
-      <p style={{fontSize:12, marginTop:4}}>Toque em + Gasto para adicionar</p>
-    </div>
-  );
-
-  return (
-    <div style={{padding:"0 16px 110px", display:"flex", flexDirection:"column", gap:10}}>
-      {list.map(e => {
-        const c = CAT[e.cat];
-        return (
-          <div key={e.id} style={{background:"#fff", borderRadius:20, padding:"14px 16px", display:"flex", alignItems:"center", gap:12, boxShadow:"0 2px 10px rgba(0,0,0,.06)"}}>
-            <div style={{width:46, height:46, borderRadius:14, background:`linear-gradient(135deg,${c.from},${c.to})`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:22, flexShrink:0}}>
-              {c.emoji}
-            </div>
-            <div style={{flex:1, minWidth:0}}>
-              <p style={{fontSize:14, fontWeight:700, color:"#1e293b", margin:"0 0 4px", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis"}}>{e.desc}</p>
-              <div style={{display:"flex", alignItems:"center", flexWrap:"wrap", gap:4}}>
-                <CatPill cat={e.cat} />
-                <SubBadge sub={e.sub} inst={e.inst} />
-              </div>
-            </div>
-            <div style={{textAlign:"right", flexShrink:0}}>
-              <p style={{fontSize:15, fontWeight:800, color:"#1e293b", margin:0}}>{fmt(e.value)}</p>
-              <p style={{fontSize:11, color:"#94a3b8", margin:"2px 0 0"}}>{e.date.split("-").reverse().join("/")}</p>
-              {confirmId===e.id ? (
-                <div style={{display:"flex", gap:4, marginTop:4}}>
-                  <button onClick={()=>{onDelete(e.id);setConfirmId(null);}} style={{background:"#EF4444", border:"none", borderRadius:6, padding:"3px 7px", color:"#fff", fontSize:11, fontWeight:700, cursor:"pointer"}}>Sim</button>
-                  <button onClick={()=>setConfirmId(null)} style={{background:"#e2e8f0", border:"none", borderRadius:6, padding:"3px 7px", color:"#64748b", fontSize:11, fontWeight:700, cursor:"pointer"}}>Não</button>
-                </div>
-              ) : (
-                <button onClick={()=>setConfirmId(e.id)} style={{background:"none", border:"none", color:"#cbd5e1", fontSize:16, cursor:"pointer", marginTop:2, padding:0}}>🗑</button>
-              )}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// ── ADD MODAL ─────────────────────────────────────────────────────────────────
-function AddModal({ onClose, onAdd, apiKey }) {
-  const [mode, setMode]     = useState("ia");
-  const [text, setText]     = useState("");
-  const [loading, setLoading] = useState(false);
-  const [form, setForm]     = useState({ desc:"", value:"", cat:"fixos", type:"debito", sub:"normal", date:todayStr(), instTot:"" });
-
-  const inputSt = { width:"100%", border:"2px solid #e2e8f0", borderRadius:14, padding:"12px 14px", fontSize:14, outline:"none", background:"#fff" };
-
-  async function handleIA() {
-    if (!text.trim()) return;
-    if (!apiKey) { alert("Configure sua API Key em ⚙️ Config primeiro!"); return; }
-    setLoading(true);
-    try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method:"POST",
-        headers:{"Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-        body:JSON.stringify({
-          model:"claude-sonnet-4-6", max_tokens:300,
-          system:`Extraia dados de gasto. Responda SOMENTE JSON sem mais nada: {"desc":"string","value":numero,"cat":"prazeres|fixos|educacao|saude|conforto","type":"debito|credito","sub":"normal|automatico|assinatura|parcelado","instTot":null_ou_numero}. Hoje: ${todayStr()}. prazeres=lazer/restaurante/streaming, fixos=aluguel/mercado/contas, educacao=cursos/livros, saude=farmácia/academia/plano, conforto=eletrônicos/móveis/apps.`,
-          messages:[{role:"user",content:text}]
-        })
-      });
-      const data = await res.json();
-      const parsed = JSON.parse(data.content[0].text.replace(/```json|```/g,"").trim());
-      onAdd({ id:Date.now(), desc:parsed.desc, value:parsed.value, cat:parsed.cat, type:parsed.type, sub:parsed.sub, date:todayStr(), recurring:parsed.sub!=="normal", inst:parsed.instTot?{cur:1,tot:parsed.instTot}:null });
-      onClose();
-    } catch(err) { alert("Erro ao processar. Tente o formulário manual."); }
-    finally { setLoading(false); }
+    const legend = items.map(x=>`<div class="legend-item"><div class="legend-dot" style="background:${x.c.from}"></div><span class="legend-text">${x.c.label}</span></div>`).join("");
+    return `<svg viewBox="0 0 160 160" width="160" height="160" style="display:block;margin:0 auto 12px"><circle cx="80" cy="80" r="60" fill="#f1f5f9"/>${paths}</svg><div class="legend">${legend}</div>`;
   }
 
-  function handleManual() {
-    if (!form.desc || !form.value) return;
-    onAdd({ id:Date.now(), desc:form.desc, value:parseFloat(form.value), cat:form.cat, type:form.type, sub:form.sub, date:form.date, recurring:form.sub!=="normal", inst:form.instTot?{cur:1,tot:parseInt(form.instTot)}:null });
-    onClose();
+  // EXPENSE LIST
+  function expenseList(filterType){
+    const list = filterType ? s.expenses.filter(e=>e.type===filterType) : s.expenses;
+    if(!list.length) return `<div class="empty"><div class="empty-icon">🧾</div><p style="font-size:14px;font-weight:600">Nenhum gasto ainda</p><p style="font-size:12px;margin-top:4px">Toque em + Gasto para adicionar</p></div>`;
+    return `<div class="expense-list">${list.map(e=>{
+      const c=CAT[e.cat];
+      const badge = e.sub==="automatico"?`<span class="badge" style="background:#FEF3C7;color:#92400E">⚡ Auto</span>`:
+                    e.sub==="assinatura"?`<span class="badge" style="background:#EDE9FE;color:#5B21B6">🔄 Assina</span>`:
+                    e.sub==="parcelado"?`<span class="badge" style="background:#FCE7F3;color:#9D174D">📦 ${e.inst?e.inst.cur+"/"+e.inst.tot+"x":""}</span>`:"";
+      const del = s.confirmDel===e.id
+        ? `<div class="del-confirm"><button class="del-yes" onclick="deleteExp(${e.id})">Sim</button><button class="del-no" onclick="cancelDel()">Não</button></div>`
+        : `<button class="del-btn" onclick="askDel(${e.id})">🗑</button>`;
+      return `<div class="expense-item">
+        <div class="expense-icon" style="background:linear-gradient(135deg,${c.from},${c.to})">${c.emoji}</div>
+        <div style="flex:1;min-width:0">
+          <div class="expense-desc">${e.desc}</div>
+          <div class="expense-tags">
+            <span class="pill" style="background:${c.light};color:${c.text}">${c.emoji} ${c.label}</span>
+            ${badge}
+          </div>
+        </div>
+        <div>
+          <div class="expense-val">${fmt(e.val)}</div>
+          <div class="expense-date">${e.date.split("-").reverse().join("/")}</div>
+          ${del}
+        </div>
+      </div>`;
+    }).join("")}</div>`;
   }
 
-  return (
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.55)",zIndex:200,display:"flex",alignItems:"flex-end"}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
-      <div style={{background:"#f8fafc",width:"100%",borderRadius:"24px 24px 0 0",padding:"20px 16px 40px",maxHeight:"92vh",overflowY:"auto"}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-          <p style={{fontSize:18,fontWeight:900,color:"#1e293b",margin:0}}>Novo gasto</p>
-          <button onClick={onClose} style={{background:"#e2e8f0",border:"none",borderRadius:99,width:32,height:32,fontSize:18,cursor:"pointer"}}>×</button>
-        </div>
+  // ALERT
+  const alertHtml = pct>=80 ? `<div class="alert" style="background:${pct>=100?"linear-gradient(135deg,#EF4444,#DC2626)":"linear-gradient(135deg,#F59E0B,#D97706)"}">
+    <span class="alert-icon">${pct>=100?"🚨":"⚠️"}</span>
+    <div><div class="alert-title">${pct>=100?"Teto ultrapassado!":"Atenção: quase no limite"}</div>
+    <div class="alert-sub">${fmt(total)} de ${fmt(s.goals.teto)} • ${pct.toFixed(0)}%</div></div></div>` : "";
 
-        <div style={{background:"#e2e8f0",borderRadius:14,padding:4,display:"flex",marginBottom:16}}>
-          {[["ia","✨ Com IA"],["manual","📝 Manual"]].map(([id,label])=>(
-            <button key={id} onClick={()=>setMode(id)} style={{flex:1,border:"none",borderRadius:11,padding:"10px 0",fontSize:13,fontWeight:700,cursor:"pointer",background:mode===id?"#fff":"transparent",color:mode===id?"#1e293b":"#64748b",boxShadow:mode===id?"0 2px 8px rgba(0,0,0,.1)":"none",transition:"all .2s"}}>
-              {label}
-            </button>
-          ))}
-        </div>
+  // INSTALL BANNER
+  const installHtml = s.showIOSBanner ? `<div class="install-banner" style="background:linear-gradient(135deg,#1e293b,#1e3a5f)">
+    <span style="font-size:22px">📲</span>
+    <div class="install-text">
+      <div class="install-title">Instalar no iPhone</div>
+      <div class="install-sub">Compartilhar → "Adicionar à Tela de Início"</div>
+    </div>
+    <button class="install-btn" onclick="dismissIOS()">OK</button>
+  </div>` : s.showInstall ? `<div class="install-banner">
+    <span style="font-size:22px">📲</span>
+    <div class="install-text">
+      <div class="install-title">Instalar o FinTrack</div>
+      <div class="install-sub">Adicionar à tela inicial como app</div>
+    </div>
+    <button class="install-btn" onclick="doInstall()">Instalar</button>
+  </div>` : "";
 
-        {mode==="ia" ? (
-          <div>
-            <textarea style={{...inputSt,height:90,resize:"none",marginBottom:12}} placeholder={"Ex: \"gastei 80 na farmácia\"\n\"parcelei o celular em 12x de 400 no crédito\"\n\"paguei Netflix 55,90\""} value={text} onChange={e=>setText(e.target.value)} />
-            <button onClick={handleIA} disabled={loading} style={{width:"100%",background:"linear-gradient(135deg,#3B82F6,#8B5CF6)",border:"none",borderRadius:14,padding:"15px 0",color:"#fff",fontWeight:800,fontSize:15,cursor:"pointer",opacity:loading?.6:1}}>
-              {loading ? "⏳ Processando..." : "Adicionar com IA ✨"}
-            </button>
-          </div>
-        ) : (
-          <div style={{display:"flex",flexDirection:"column",gap:10}}>
-            <input style={inputSt} placeholder="Descrição do gasto" value={form.desc} onChange={e=>setForm({...form,desc:e.target.value})} />
-            <input style={inputSt} placeholder="Valor (R$)" type="number" inputMode="decimal" value={form.value} onChange={e=>setForm({...form,value:e.target.value})} />
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-              <select style={{...inputSt}} value={form.type} onChange={e=>setForm({...form,type:e.target.value})}>
-                <option value="debito">🏦 Débito</option>
-                <option value="credito">💳 Crédito</option>
-              </select>
-              <select style={{...inputSt}} value={form.sub} onChange={e=>setForm({...form,sub:e.target.value})}>
-                <option value="normal">Normal</option>
-                <option value="automatico">⚡ Automático</option>
-                <option value="assinatura">🔄 Assinatura</option>
-                <option value="parcelado">📦 Parcelado</option>
-              </select>
-            </div>
-            <select style={{...inputSt}} value={form.cat} onChange={e=>setForm({...form,cat:e.target.value})}>
-              {Object.entries(CAT).map(([k,c])=><option key={k} value={k}>{c.emoji} {c.label}</option>)}
-            </select>
-            {form.sub==="parcelado" && <input style={inputSt} placeholder="Total de parcelas" type="number" inputMode="numeric" value={form.instTot} onChange={e=>setForm({...form,instTot:e.target.value})} />}
-            <input style={inputSt} type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})} />
-            <button onClick={handleManual} style={{width:"100%",background:"linear-gradient(135deg,#1e293b,#334155)",border:"none",borderRadius:14,padding:"15px 0",color:"#fff",fontWeight:800,fontSize:15,cursor:"pointer"}}>
-              Adicionar
-            </button>
-          </div>
-        )}
+  // GOALS TAB
+  const goalsHtml = `<div style="padding:0 0 110px">
+    <div class="card">
+      <p style="font-weight:800;font-size:15px;color:#1e293b;margin-bottom:4px">🚨 Teto de gastos</p>
+      <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">Alerta automático ao atingir 80%</p>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-weight:700;color:#64748b">R$</span>
+        <input class="field" style="margin:0" type="number" id="g-teto" value="${s.goals.teto}" />
       </div>
     </div>
-  );
-}
-
-// ── GOALS ─────────────────────────────────────────────────────────────────────
-function Goals({ goals, setGoals, expenses, showToast }) {
-  const [teto, setTeto] = useState(String(goals.teto));
-  const [cats, setCats] = useState({...goals.cats});
-  const inputSt = { width:"100%", border:"2px solid #e2e8f0", borderRadius:12, padding:"11px 14px", fontSize:14, outline:"none" };
-
-  function save() {
-    setGoals({ teto:parseFloat(teto)||0, cats:Object.fromEntries(Object.entries(cats).map(([k,v])=>[k,parseFloat(v)||0])) });
-    showToast("Metas salvas! 🎯");
-  }
-
-  return (
-    <div style={{padding:"0 16px 110px"}}>
-      <div style={{background:"#fff",borderRadius:20,padding:16,marginBottom:12,boxShadow:"0 2px 10px rgba(0,0,0,.06)"}}>
-        <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
-          <span style={{fontSize:22}}>🚨</span>
-          <p style={{fontWeight:800,fontSize:15,color:"#1e293b",margin:0}}>Teto de gastos</p>
-        </div>
-        <p style={{fontSize:12,color:"#94a3b8",margin:"0 0 10px"}}>Alerta automático ao atingir 80%</p>
-        <div style={{display:"flex",alignItems:"center",gap:8}}>
-          <span style={{fontWeight:700,color:"#64748b"}}>R$</span>
-          <input style={inputSt} type="number" inputMode="decimal" value={teto} onChange={e=>setTeto(e.target.value)} />
-        </div>
-      </div>
-
-      <div style={{background:"#fff",borderRadius:20,padding:16,marginBottom:14,boxShadow:"0 2px 10px rgba(0,0,0,.06)"}}>
-        <p style={{fontWeight:800,fontSize:15,color:"#1e293b",margin:"0 0 14px"}}>Meta por categoria</p>
-        <div style={{display:"flex",flexDirection:"column",gap:14}}>
-          {Object.entries(CAT).map(([key,c])=>{
-            const spent = expenses.filter(e=>e.cat===key).reduce((s,e)=>s+e.value,0);
-            return (
-              <div key={key}>
-                <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}>
-                  <span style={{fontSize:13,fontWeight:700,color:c.text}}>{c.emoji} {c.label}</span>
-                  <span style={{fontSize:11,color:"#94a3b8"}}>Gasto: {fmt(spent)}</span>
-                </div>
-                <div style={{display:"flex",alignItems:"center",gap:8}}>
-                  <span style={{fontWeight:700,color:"#64748b",fontSize:13}}>R$</span>
-                  <input style={{...inputSt,borderColor:c.from+"55"}} type="number" inputMode="decimal" value={cats[key]} onChange={e=>setCats({...cats,[key]:e.target.value})} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <button onClick={save} style={{width:"100%",background:"linear-gradient(135deg,#10B981,#3B82F6)",border:"none",borderRadius:16,padding:"16px 0",color:"#fff",fontWeight:800,fontSize:15,cursor:"pointer"}}>
-        Salvar metas
-      </button>
+    <div class="card">
+      <p style="font-weight:800;font-size:15px;color:#1e293b;margin-bottom:14px">Meta por categoria</p>
+      ${Object.entries(CAT).map(([k,c])=>{
+        const spent=s.expenses.filter(e=>e.cat===k).reduce((a,e)=>a+e.val,0);
+        const p=Math.min((spent/(s.goals.cats[k]||1))*100,100);
+        return `<div class="goal-row">
+          <div class="goal-header">
+            <span class="goal-name" style="color:${c.text}">${c.emoji} ${c.label}</span>
+            <span class="goal-spent">Gasto: ${fmt(spent)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+            <span style="font-weight:700;color:#64748b;font-size:13px">R$</span>
+            <input class="field" style="margin:0;border-color:${c.from}55" type="number" id="g-${k}" value="${s.goals.cats[k]}" />
+          </div>
+          <div class="progress-bg"><div class="progress-fill" style="width:${p}%;background:linear-gradient(90deg,${c.from},${c.to})"></div></div>
+        </div>`;
+      }).join("")}
     </div>
-  );
-}
+    <div style="padding:0 16px"><button class="btn-save" onclick="saveGoals()">Salvar metas</button></div>
+  </div>`;
 
-// ── CONFIG ────────────────────────────────────────────────────────────────────
-function Config({ apiKey, setApiKey, showToast }) {
-  const [key, setKey] = useState(apiKey);
-  const inputSt = { width:"100%", border:"2px solid #e2e8f0", borderRadius:12, padding:"11px 14px", fontSize:13, outline:"none", fontFamily:"monospace" };
+  // CONFIG TAB
+  const configHtml = `<div style="padding:0 0 110px">
+    <div class="card">
+      <p style="font-weight:800;font-size:15px;color:#1e293b;margin-bottom:4px">🔑 API Key da Anthropic</p>
+      <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">Para inserir gastos por texto. Obtenha em <strong>console.anthropic.com</strong></p>
+      <input class="field" type="password" id="cfg-key" placeholder="sk-ant-..." value="${s.apiKey}" />
+      <button class="btn-primary" style="background:linear-gradient(135deg,#1e293b,#334155)" onclick="saveKey()">Salvar</button>
+    </div>
+    <div class="info-box" style="background:linear-gradient(135deg,#FEF3C7,#FDE68A)">
+      <p style="font-weight:700;font-size:13px;color:#92400E;margin-bottom:4px">💡 Sobre custos</p>
+      <p style="font-size:12px;color:#78350F">Cada inserção por IA custa menos de R$0,01. Os $5 de crédito gratuito da Anthropic cobrem milhares de usos.</p>
+    </div>
+    <div class="info-box" style="background:linear-gradient(135deg,#EFF6FF,#DBEAFE)">
+      <p style="font-weight:700;font-size:13px;color:#1D4ED8;margin-bottom:6px">📲 Como instalar no celular</p>
+      <p style="font-size:12px;color:#1e40af;margin-bottom:4px"><strong>iPhone:</strong> Safari → Compartilhar → "Adicionar à Tela de Início"</p>
+      <p style="font-size:12px;color:#1e40af"><strong>Android:</strong> Chrome → Menu (⋮) → "Adicionar à tela inicial"</p>
+    </div>
+    <div class="card">
+      <p style="font-weight:800;font-size:15px;color:#1e293b;margin-bottom:12px">👥 Grupo</p>
+      ${["Você (admin)","Parceiro/a"].map(u=>`<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9">
+        <div style="width:36px;height:36px;border-radius:99px;background:linear-gradient(135deg,#3B82F6,#8B5CF6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px">${u[0]}</div>
+        <span style="font-size:14px;color:#334155;font-weight:600">${u}</span>
+      </div>`).join("")}
+      <button style="width:100%;margin-top:12px;border:2px dashed #e2e8f0;background:transparent;border-radius:12px;padding:12px 0;color:#94a3b8;font-weight:600;font-size:13px;cursor:pointer">+ Convidar pessoa</button>
+    </div>
+  </div>`;
 
-  return (
-    <div style={{padding:"0 16px 110px"}}>
-      <div style={{background:"#fff",borderRadius:20,padding:16,marginBottom:12,boxShadow:"0 2px 10px rgba(0,0,0,.06)"}}>
-        <div style={{display:"flex",gap:8,alignItems:"center",marginBottom:4}}>
-          <span style={{fontSize:22}}>🔑</span>
-          <p style={{fontWeight:800,fontSize:15,color:"#1e293b",margin:0}}>API Key da Anthropic</p>
-        </div>
-        <p style={{fontSize:12,color:"#94a3b8",margin:"0 0 10px"}}>Necessária para inserir gastos por texto. Obtenha gratuitamente em <strong>console.anthropic.com</strong></p>
-        <input style={inputSt} type="password" placeholder="sk-ant-..." value={key} onChange={e=>setKey(e.target.value)} />
-        <button onClick={()=>{setApiKey(key);showToast("API Key salva! 🔑");}} style={{width:"100%",marginTop:10,background:"linear-gradient(135deg,#1e293b,#334155)",border:"none",borderRadius:12,padding:"13px 0",color:"#fff",fontWeight:700,fontSize:14,cursor:"pointer"}}>
-          Salvar
+  // MODAL
+  const modalHtml = s.modal ? `<div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">Novo gasto</span>
+        <button class="modal-close" onclick="closeModal()">×</button>
+      </div>
+      <div class="tab-toggle">
+        <button class="tab-btn ${s.modalMode==="ia"?"on":"off"}" onclick="setModalMode('ia')">✨ Com IA</button>
+        <button class="tab-btn ${s.modalMode==="manual"?"on":"off"}" onclick="setModalMode('manual')">📝 Manual</button>
+      </div>
+      ${s.modalMode==="ia" ? `
+        <textarea class="field" id="ia-text" style="height:90px;resize:none" placeholder='Ex: "gastei 80 na farmácia"&#10;"parcelei o celular em 12x de 400 no crédito"&#10;"paguei Netflix 55,90"'>${s.iaText}</textarea>
+        <button class="btn-primary" style="background:linear-gradient(135deg,#3B82F6,#8B5CF6);opacity:${s.iaLoading?.6:1}" onclick="submitIA()" ${s.iaLoading?"disabled":""}>
+          ${s.iaLoading?"⏳ Processando...":"Adicionar com IA ✨"}
         </button>
-      </div>
+      ` : `
+        <input class="field" id="f-desc" placeholder="Descrição do gasto" value="${s.form.desc}" oninput="updateForm('desc',this.value)" />
+        <input class="field" id="f-val" type="number" inputmode="decimal" placeholder="Valor (R$)" value="${s.form.val}" oninput="updateForm('val',this.value)" />
+        <div class="grid2">
+          <select class="field" onchange="updateForm('type',this.value)">
+            <option value="debito" ${s.form.type==="debito"?"selected":""}>🏦 Débito</option>
+            <option value="credito" ${s.form.type==="credito"?"selected":""}>💳 Crédito</option>
+          </select>
+          <select class="field" onchange="updateForm('sub',this.value)">
+            <option value="normal" ${s.form.sub==="normal"?"selected":""}>Normal</option>
+            <option value="automatico" ${s.form.sub==="automatico"?"selected":""}>⚡ Automático</option>
+            <option value="assinatura" ${s.form.sub==="assinatura"?"selected":""}>🔄 Assinatura</option>
+            <option value="parcelado" ${s.form.sub==="parcelado"?"selected":""}>📦 Parcelado</option>
+          </select>
+        </div>
+        <select class="field" onchange="updateForm('cat',this.value)">
+          ${Object.entries(CAT).map(([k,c])=>`<option value="${k}" ${s.form.cat===k?"selected":""}>${c.emoji} ${c.label}</option>`).join("")}
+        </select>
+        ${s.form.sub==="parcelado"?`<input class="field" type="number" inputmode="numeric" placeholder="Total de parcelas" value="${s.form.instTot}" oninput="updateForm('instTot',this.value)" />`:""}
+        <input class="field" type="date" value="${s.form.date}" oninput="updateForm('date',this.value)" />
+        <button class="btn-primary" style="background:linear-gradient(135deg,#1e293b,#334155)" onclick="submitManual()">Adicionar</button>
+      `}
+    </div>
+  </div>` : "";
 
-      <div style={{background:"linear-gradient(135deg,#FEF3C7,#FDE68A)",borderRadius:20,padding:16,marginBottom:12}}>
-        <p style={{fontWeight:700,fontSize:13,color:"#92400E",margin:"0 0 4px"}}>💡 Sobre custos da IA</p>
-        <p style={{fontSize:12,color:"#78350F",margin:0}}>Cada inserção por IA custa menos de R$0,01. Os $5 de crédito gratuito cobrem milhares de usos.</p>
-      </div>
+  // TOAST
+  const toastHtml = s.toast ? `<div class="toast">${s.toast}</div>` : "";
 
-      <div style={{background:"linear-gradient(135deg,#EFF6FF,#DBEAFE)",borderRadius:20,padding:16,marginBottom:12}}>
-        <p style={{fontWeight:700,fontSize:13,color:"#1D4ED8",margin:"0 0 4px"}}>📲 Como instalar</p>
-        <p style={{fontSize:12,color:"#1e40af",margin:"0 0 6px"}}><strong>iPhone:</strong> Safari → Compartilhar → "Adicionar à Tela de Início"</p>
-        <p style={{fontSize:12,color:"#1e40af",margin:0}}><strong>Android:</strong> Chrome → menu (⋮) → "Adicionar à tela inicial"</p>
-      </div>
-
-      <div style={{background:"#fff",borderRadius:20,padding:16,boxShadow:"0 2px 10px rgba(0,0,0,.06)"}}>
-        <p style={{fontWeight:800,fontSize:15,color:"#1e293b",margin:"0 0 12px"}}>👥 Grupo</p>
-        {["Você (admin)","Parceiro/a"].map(u=>(
-          <div key={u} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 0",borderBottom:"1px solid #f1f5f9"}}>
-            <div style={{width:36,height:36,borderRadius:99,background:"linear-gradient(135deg,#3B82F6,#8B5CF6)",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontWeight:800,fontSize:14}}>
-              {u[0]}
-            </div>
-            <span style={{fontSize:14,color:"#334155",fontWeight:600}}>{u}</span>
-          </div>
-        ))}
-        <button style={{width:"100%",marginTop:12,border:"2px dashed #e2e8f0",background:"transparent",borderRadius:12,padding:"12px 0",color:"#94a3b8",fontWeight:600,fontSize:13,cursor:"pointer"}}>
-          + Convidar pessoa
-        </button>
+  // DASHBOARD
+  const dashHtml = `<div style="padding-bottom:110px">
+    <div class="card-dark">
+      <div class="hero-label">Total em ${monthName}</div>
+      <div class="hero-value">${fmt(total)}</div>
+      <div class="progress-bg"><div class="progress-fill" style="width:${pct}%;background:${barClr}"></div></div>
+      <div class="hero-sub">Teto ${fmt(s.goals.teto)} • ${pct.toFixed(0)}% usado</div>
+      <div class="hero-grid">
+        <div class="hero-box"><div class="hero-box-label">🏦 Débito</div><div class="hero-box-val">${fmt(debito)}</div></div>
+        <div class="hero-box"><div class="hero-box-label">💳 Crédito</div><div class="hero-box-val">${fmt(credito)}</div></div>
       </div>
     </div>
-  );
-}
-
-// ── TABS ──────────────────────────────────────────────────────────────────────
-const TABS = [
-  { id:"dashboard", icon:"🏠", label:"Início"  },
-  { id:"debito",    icon:"🏦", label:"Débito"  },
-  { id:"credito",   icon:"💳", label:"Crédito" },
-  { id:"metas",     icon:"🎯", label:"Metas"   },
-  { id:"config",    icon:"⚙️", label:"Config"  },
-];
-
-// ── APP ───────────────────────────────────────────────────────────────────────
-function App() {
-  const saved = loadData();
-  const [tab,      setTab]      = useState("dashboard");
-  const [expenses, setExpenses] = useState(saved?.expenses || DEFAULT_EXPENSES);
-  const [goals,    setGoals]    = useState(saved?.goals    || DEFAULT_GOALS);
-  const [apiKey,   setApiKey]   = useState(saved?.apiKey   || "");
-  const [showAdd,  setShowAdd]  = useState(false);
-  const [toast,    setToast]    = useState(null);
-
-  // Persist to localStorage on every change
-  useEffect(() => { saveData(expenses, goals, apiKey); }, [expenses, goals, apiKey]);
-
-  const showToast = msg => setToast(msg);
-
-  function deleteExpense(id) {
-    setExpenses(prev => prev.filter(e => e.id !== id));
-    showToast("Gasto removido 🗑");
-  }
-
-  const HEADERS = { dashboard:`Olá 👋`, debito:"🏦 Débito", credito:"💳 Crédito", metas:"🎯 Metas", config:"⚙️ Config" };
-
-  return (
-    <div style={{minHeight:"100vh",background:"#f1f5f9",maxWidth:430,margin:"0 auto",position:"relative",display:"flex",flexDirection:"column"}}>
-
-      {/* Sticky header */}
-      <div style={{background:"linear-gradient(135deg,#1e293b 0%,#1e3a5f 100%)",padding:"52px 16px 16px",position:"sticky",top:0,zIndex:100,flexShrink:0}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-          <div>
-            <p style={{color:"#94a3b8",fontSize:11,fontWeight:700,letterSpacing:2,textTransform:"uppercase",margin:"0 0 2px"}}>FinTrack 💰</p>
-            <p style={{color:"#fff",fontWeight:800,fontSize:18,margin:0}}>{HEADERS[tab]}</p>
-          </div>
-          {(tab==="dashboard"||tab==="debito"||tab==="credito") && (
-            <button onClick={()=>setShowAdd(true)} style={{background:"linear-gradient(135deg,#3B82F6,#8B5CF6)",border:"none",borderRadius:14,padding:"10px 16px",color:"#fff",fontWeight:700,fontSize:13,cursor:"pointer",boxShadow:"0 4px 14px rgba(59,130,246,.4)"}}>
-              + Gasto
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Scrollable content */}
-      <div style={{flex:1,overflowY:"auto"}}>
-        <div style={{paddingTop:12}}>
-          <InstallBanner />
-          <Alert expenses={expenses} goals={goals} />
-        </div>
-
-        {tab==="dashboard" && <Dashboard expenses={expenses} goals={goals} />}
-        {tab==="debito"    && <ExpenseList expenses={expenses} filterType="debito"  onDelete={deleteExpense} />}
-        {tab==="credito"   && <ExpenseList expenses={expenses} filterType="credito" onDelete={deleteExpense} />}
-        {tab==="metas"     && <div style={{paddingTop:4}}><Goals goals={goals} setGoals={setGoals} expenses={expenses} showToast={showToast} /></div>}
-        {tab==="config"    && <div style={{paddingTop:4}}><Config apiKey={apiKey} setApiKey={setApiKey} showToast={showToast} /></div>}
-      </div>
-
-      {/* Bottom nav */}
-      <div style={{background:"#fff",borderTop:"1px solid #e2e8f0",display:"flex",flexShrink:0,paddingBottom:"env(safe-area-inset-bottom)"}}>
-        {TABS.map(t=>(
-          <button key={t.id} onClick={()=>setTab(t.id)} style={{flex:1,border:"none",background:"transparent",padding:"10px 0 8px",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
-            <span style={{fontSize:22,lineHeight:1}}>{t.icon}</span>
-            <span style={{fontSize:10,fontWeight:700,color:tab===t.id?"#3B82F6":"#94a3b8",transition:"color .2s"}}>{t.label}</span>
-            {tab===t.id && <div style={{width:20,height:3,background:"linear-gradient(90deg,#3B82F6,#8B5CF6)",borderRadius:99}} />}
-          </button>
-        ))}
-      </div>
-
-      {showAdd && <AddModal onClose={()=>setShowAdd(false)} onAdd={e=>{setExpenses(p=>[e,...p]);showToast("Gasto adicionado! ✅");}} apiKey={apiKey} />}
-      {toast   && <Toast msg={toast} onDone={()=>setToast(null)} />}
+    <div class="card">
+      <p style="font-weight:800;font-size:15px;color:#1e293b;margin-bottom:12px">Por categoria</p>
+      ${pieChart()}
     </div>
-  );
+    <div class="card">
+      <p style="font-weight:800;font-size:15px;color:#1e293b;margin-bottom:14px">Metas por categoria</p>
+      ${Object.entries(CAT).map(([k,c])=>{
+        const spent=s.expenses.filter(e=>e.cat===k).reduce((a,e)=>a+e.val,0);
+        const p=Math.min((spent/(s.goals.cats[k]||1))*100,100);
+        return `<div class="goal-row">
+          <div class="goal-header">
+            <span class="goal-name" style="color:${c.text}">${c.emoji} ${c.label}</span>
+            <span class="goal-spent">${fmt(spent)} / ${fmt(s.goals.cats[k])}</span>
+          </div>
+          <div class="progress-bg"><div class="progress-fill" style="width:${p}%;background:linear-gradient(90deg,${c.from},${c.to})"></div></div>
+        </div>`;
+      }).join("")}
+    </div>
+  </div>`;
+
+  const TABS=[{id:"dashboard",icon:"🏠",label:"Início"},{id:"debito",icon:"🏦",label:"Débito"},{id:"credito",icon:"💳",label:"Crédito"},{id:"metas",icon:"🎯",label:"Metas"},{id:"config",icon:"⚙️",label:"Config"}];
+  const showAdd = s.tab==="dashboard"||s.tab==="debito"||s.tab==="credito";
+
+  root.innerHTML = `<div class="app">
+    <div class="header">
+      <div class="header-row">
+        <div>
+          <div class="header-brand">FinTrack 💰</div>
+          <div class="header-title">${HEADERS[s.tab]}</div>
+        </div>
+        ${showAdd?`<button class="btn-add" onclick="openModal()">+ Gasto</button>`:""}
+      </div>
+    </div>
+    <div class="content">
+      <div style="padding-top:12px">
+        ${installHtml}
+        ${alertHtml}
+      </div>
+      ${s.tab==="dashboard"?dashHtml:""}
+      ${s.tab==="debito"?expenseList("debito"):""}
+      ${s.tab==="credito"?expenseList("credito"):""}
+      ${s.tab==="metas"?`<div style="padding-top:4px">${goalsHtml}</div>`:""}
+      ${s.tab==="config"?`<div style="padding-top:4px">${configHtml}</div>`:""}
+    </div>
+    <nav class="nav">
+      ${TABS.map(t=>`<button class="nav-btn" onclick="setTab('${t.id}')">
+        <span class="nav-icon">${t.icon}</span>
+        <span class="nav-label ${s.tab===t.id?"active":""}">${t.label}</span>
+        ${s.tab===t.id?`<div class="nav-dot"></div>`:""}
+      </button>`).join("")}
+    </nav>
+    ${modalHtml}
+    ${toastHtml}
+  </div>`;
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+// ── ACTIONS ───────────────────────────────────────────────────────────────────
+function setTab(t){STATE.tab=t;render();}
+function openModal(){STATE.modal=true;STATE.iaText="";STATE.form={desc:"",val:"",cat:"fixos",type:"debito",sub:"normal",date:today(),instTot:""};render();}
+function closeModal(){STATE.modal=false;render();}
+function setModalMode(m){STATE.modalMode=m;render();}
+function updateForm(k,v){STATE.form[k]=v;render();}
+function askDel(id){STATE.confirmDel=id;render();}
+function cancelDel(){STATE.confirmDel=null;render();}
+function deleteExp(id){STATE.expenses=STATE.expenses.filter(e=>e.id!==id);STATE.confirmDel=null;persist();showToast("Gasto removido 🗑");render();}
+function dismissIOS(){STATE.showIOSBanner=false;localStorage.setItem("ft_ios","1");render();}
+function doInstall(){if(STATE.installPrompt){STATE.installPrompt.prompt();STATE.showInstall=false;render();}}
+function showToast(msg){STATE.toast=msg;render();setTimeout(()=>{STATE.toast=null;render();},2500);}
+
+function saveGoals(){
+  STATE.goals.teto=parseFloat(document.getElementById("g-teto").value)||0;
+  Object.keys(CAT).forEach(k=>{STATE.goals.cats[k]=parseFloat(document.getElementById("g-"+k).value)||0;});
+  persist();showToast("Metas salvas! 🎯");render();
+}
+function saveKey(){
+  STATE.apiKey=document.getElementById("cfg-key").value;
+  persist();showToast("API Key salva! 🔑");render();
+}
+
+function addExpense(e){STATE.expenses=[e,...STATE.expenses];persist();closeModal();showToast("Gasto adicionado! ✅");}
+
+function submitManual(){
+  const f=STATE.form;
+  if(!f.desc||!f.val)return;
+  addExpense({id:Date.now(),desc:f.desc,val:parseFloat(f.val),cat:f.cat,type:f.type,sub:f.sub,date:f.date,inst:f.instTot?{cur:1,tot:parseInt(f.instTot)}:null});
+}
+
+async function submitIA(){
+  const text=document.getElementById("ia-text").value.trim();
+  if(!text)return;
+  if(!STATE.apiKey){alert("Configure sua API Key em ⚙️ Config primeiro!");return;}
+  STATE.iaLoading=true;render();
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","x-api-key":STATE.apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model:"claude-haiku-4-5-20251001",max_tokens:300,
+        system:`Extraia gasto. Responda SOMENTE JSON: {"desc":"string","val":numero,"cat":"prazeres|fixos|educacao|saude|conforto","type":"debito|credito","sub":"normal|automatico|assinatura|parcelado","instTot":null_ou_numero}. Hoje:${today()}. prazeres=lazer/restaurante/streaming,fixos=aluguel/mercado/contas,educacao=cursos/livros,saude=farmácia/academia,conforto=eletrônicos/móveis.`,
+        messages:[{role:"user",content:text}]})
+    });
+    const data=await res.json();
+    const p=JSON.parse(data.content[0].text.replace(/```json|```/g,"").trim());
+    addExpense({id:Date.now(),desc:p.desc,val:p.val,cat:p.cat,type:p.type,sub:p.sub,date:today(),inst:p.instTot?{cur:1,tot:p.instTot}:null});
+  }catch(e){alert("Erro ao processar. Tente o formulário manual.");}
+  finally{STATE.iaLoading=false;render();}
+}
+
+render();
 </script>
 </body>
 </html>
