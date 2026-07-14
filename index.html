@@ -1456,7 +1456,8 @@ function renderProfile(){
       <div class="list-item"><span class="cat-ico" style="background:var(--surface2)">🔁</span>
         <span class="grow"><b>Recorrências automáticas</b><br><span class="small muted">Confirmar lançamentos sem perguntar</span></span>
         <button class="chip ${db.settings.autoConfirm?'on':''}" onclick="S.db.settings.autoConfirm=!S.db.settings.autoConfirm;saveDB();go('profile')">${db.settings.autoConfirm?'Sim':'Perguntar'}</button></div>
-      ${item('⬇️','Exportar meus dados (backup JSON)','exportJSON()')}
+      ${item('📋','Exportar código de backup','exportBackupCode()','copiar e guardar como texto')}
+      ${item('📥','Importar código de backup','sheetImportBackup()','restaurar dados neste perfil')}
       ${item('🚪','Sair da conta','logout()')}
       ${item('🗑️','Excluir minha conta e dados','deleteMe()')}
     </div>
@@ -1484,11 +1485,49 @@ function toggleTheme(){
   const db=S.db;db.settings.theme=db.settings.theme==='dark'?'light':'dark';
   document.documentElement.dataset.theme=db.settings.theme;saveDB();go('profile');
 }
-function exportJSON(){
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(S.db,null,2)],{type:'application/json'}));
-  a.download=`duobolso_backup_${S.user.name}_${todayISO()}.json`;a.click();toast('Backup exportado ✓');
+function backupHash(text){let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619);}return(h>>>0).toString(16).padStart(8,'0');}
+function toBase64UTF8(text){const bytes=new TextEncoder().encode(text);let bin='';for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(bin);}
+function fromBase64UTF8(text){const bin=atob(text),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new TextDecoder().decode(bytes);}
+function makeBackupCode(){const json=JSON.stringify({version:1,app:'DuoBolso',exportedAt:new Date().toISOString(),db:S.db});return`DUOBOLSO1.${backupHash(json)}.${toBase64UTF8(json)}`;}
+async function copyTextSafe(text){
+  try{await navigator.clipboard.writeText(text);return true;}catch(e){}
+  const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+  let ok=false;try{ok=document.execCommand('copy');}catch(e){}ta.remove();return ok;
 }
+async function copyBackupField(){const code=$('#backupCode')?.value||'';const ok=await copyTextSafe(code);toast(ok?'Código copiado ✓':'Selecione o texto e copie manualmente.');}
+function exportBackupCode(){
+  const code=makeBackupCode();
+  openSheet(`<h2>📋 Código de backup</h2><p class="small muted">Copie e guarde este texto em um local seguro. Ele contém todos os dados financeiros deste perfil.</p>
+    <textarea id="backupCode" readonly style="height:190px;margin-top:12px;font-family:monospace;font-size:.72rem">${code}</textarea>
+    <button class="btn" style="margin-top:12px" onclick="copyBackupField()">Copiar código</button><button class="btn sec" style="margin-top:8px" onclick="closeSheet()">Fechar</button>`);
+  setTimeout(()=>copyBackupField(),80);
+}
+function sheetImportBackup(){
+  openSheet(`<h2>📥 Importar backup</h2><p class="small muted">Cole abaixo o código que começa com <b>DUOBOLSO1.</b></p>
+    <textarea id="importCode" style="height:190px;margin-top:12px;font-family:monospace;font-size:.72rem" placeholder="DUOBOLSO1..."></textarea>
+    <div class="alertbox warn" style="margin-top:12px"><span>⚠️</span><span>A importação substituirá os dados financeiros atuais deste perfil.</span></div>
+    <button class="btn" onclick="validateImportCode()">Verificar código</button><button class="btn sec" style="margin-top:8px" onclick="closeSheet()">Cancelar</button>`);
+}
+function normalizeImportedDB(raw){
+  if(!raw||typeof raw!=='object'||!Array.isArray(raw.txs)||!Array.isArray(raw.cats))throw new Error('estrutura');
+  const base=newDB(),out={...base,...raw};
+  ['cats','subs','txs','recs','purchases','savingsGoals','accounts','cards','payMethods'].forEach(k=>out[k]=Array.isArray(raw[k])?raw[k]:base[k]);
+  out.goals=raw.goals&&typeof raw.goals==='object'?raw.goals:base.goals;out.settings={...base.settings,...(raw.settings||{})};return out;
+}
+function validateImportCode(){
+  try{
+    const code=$('#importCode').value.trim();if(code.length>8000000)throw new Error('tamanho');
+    const parts=code.split('.');if(parts.length!==3||parts[0]!=='DUOBOLSO1')throw new Error('formato');
+    const json=fromBase64UTF8(parts[2]);if(backupHash(json)!==parts[1])throw new Error('integridade');
+    const payload=JSON.parse(json);if(payload.app!=='DuoBolso'||payload.version!==1)throw new Error('versão');
+    S._importDB=normalizeImportedDB(payload.db);const d=S._importDB;
+    openSheet(`<h2>Confirmar importação</h2><p class="small muted">Backup válido encontrado:</p>
+      <div class="card flat" style="margin-top:12px"><div class="grid2"><div><span class="small muted">Lançamentos</span><br><b>${d.txs.length}</b></div><div><span class="small muted">Contas</span><br><b>${d.accounts.length}</b></div><div><span class="small muted">Cartões</span><br><b>${d.cards.length}</b></div><div><span class="small muted">Planejamentos</span><br><b>${d.savingsGoals.length}</b></div></div></div>
+      <div class="alertbox bad"><span>⚠️</span><span>Os dados atuais serão substituídos. Esta ação não pode ser desfeita.</span></div>
+      <button class="btn dngr" onclick="applyImportedBackup()">Importar e substituir dados</button><button class="btn sec" style="margin-top:8px" onclick="S._importDB=null;closeSheet()">Cancelar</button>`);
+  }catch(e){toast('Código inválido, incompleto ou corrompido.');}
+}
+function applyImportedBackup(){if(!S._importDB)return;S.db=S._importDB;S._importDB=null;genRecurrences(S.db);refreshStatuses(S.db);saveDB();document.documentElement.dataset.theme=S.db.settings.theme||'light';closeSheet();toast('Backup importado com sucesso ✓');go('home');}
 function deleteMe(){
   openSheet(`<h2>Excluir conta definitivamente?</h2>
     <p class="muted small">Todos os dados de <b>${esc(S.user.name)}</b> serão apagados deste dispositivo. Essa ação não pode ser desfeita. Exporte um backup antes, se quiser.</p>
