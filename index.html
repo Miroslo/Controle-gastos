@@ -316,6 +316,7 @@ function invoiceKeyFor(card,dateISO){
   return card.dueDay>card.closingDay?base:addMonths(base,1);          // vencimento pode cair no mês seguinte
 }
 function invoiceClosing(card,ik){const m=card.dueDay>card.closingDay?ik:addMonths(ik,-1);return dateInMonth(m,card.closingDay);}
+function invoiceKeyForClosingMonth(card,m){return card.dueDay>card.closingDay?m:addMonths(m,1);}
 const invoiceDue=(card,ik)=>dateInMonth(ik,card.dueDay);
 const invoiceItems=(db,cardId,ik)=>db.txs.filter(t=>t.kind==='expense'&&t.cardId===cardId&&t.invoiceKey===ik);
 const invoiceTotal=(db,cardId,ik)=>r2(invoiceItems(db,cardId,ik).reduce((a,t)=>a+t.value,0));
@@ -397,8 +398,9 @@ const isReal=x=>x.status==='realizado';
 const isPrev=x=>x.status==='previsto'||x.status==='pendente';
 
 function consumoTxs(db,m){return db.txs.filter(t=>t.kind==='expense'&&inM(t,m));}
-function caixaTxs(db,m){return db.txs.filter(t=>t.kind==='expense'&&(t.payMethod==='Crédito'?t.invoiceKey===m:inM(t,m)));}
-function inBudgetMonth(t,m){return t.kind==='expense'&&t.payMethod==='Crédito'?t.invoiceKey===m:inM(t,m);}
+function creditBudgetMonth(db,t){const card=cardById(db,t.cardId);return card&&t.invoiceKey?mk(invoiceClosing(card,t.invoiceKey)):(t.invoiceKey||mk(t.date));}
+function caixaTxs(db,m){return db.txs.filter(t=>t.kind==='expense'&&(t.payMethod==='Crédito'?creditBudgetMonth(db,t)===m:inM(t,m)));}
+function inBudgetMonth(db,t,m){return t.kind==='expense'&&t.payMethod==='Crédito'?creditBudgetMonth(db,t)===m:inM(t,m);}
 const expTxs=(db,m,mode)=>mode==='caixa'?caixaTxs(db,m):consumoTxs(db,m);
 function renda(db,m){const xs=db.txs.filter(t=>t.kind==='income'&&inM(t,m));
   return{real:r2(xs.filter(isReal).reduce((a,t)=>a+t.value,0)),prev:r2(xs.filter(isPrev).reduce((a,t)=>a+t.value,0)),
@@ -571,9 +573,9 @@ function renderHome(){
   const pct=rdT>0?Math.round(comprometido/rdT*100):0;
   const al=alerts(db,m);
   const gl=goalsFor(db,m);
-  // faturas do mês selecionado, organizadas pelo vencimento
+  // faturas do mês selecionado pelo ciclo de fechamento (competência)
   const invRows=db.cards.map(c=>{
-    const ik=m;const tot=invoiceTotal(db,c.id,ik),st=invoiceState(db,c,ik);
+    const ik=invoiceKeyForClosingMonth(c,m);const tot=invoiceTotal(db,c.id,ik),st=invoiceState(db,c,ik);
     return`<button class="list-item" onclick="S._cardIk='${ik}';S._cardCard='${c.id}';go('cardDetail','${c.id}')">
       <span class="cat-ico" style="background:${c.color}22">💳</span>
       <span class="grow"><b>${esc(c.name)}</b><br><span class="small muted">fecha ${fmtD(invoiceClosing(c,ik))} · vence ${fmtD(invoiceDue(c,ik))}</span></span>
@@ -658,7 +660,7 @@ function txBadge(x){
 }
 function renderTxs(){
   const db=S.db,m=S.month,q=S.txQ.toLowerCase(),f=S.txF;
-  let xs=db.txs.filter(x=>inBudgetMonth(x,m));
+  let xs=db.txs.filter(x=>inBudgetMonth(db,x,m));
   if(q)xs=xs.filter(x=>[x.desc,x.place,x.notes,String(x.value),catById(db,x.catId)?.name,subById(db,x.subId)?.name,x.payMethod,accById(db,x.accountId)?.name,cardById(db,x.cardId)?.name]
     .some(v=>v&&String(v).toLowerCase().includes(q)));
   if(f.status==='real')xs=xs.filter(isReal);if(f.status==='prev')xs=xs.filter(isPrev);
@@ -1069,10 +1071,10 @@ function renderOrganize(){
       <div class="toggle2" style="margin-bottom:12px">${[3,6,12].map(n=>`<button class="${S.projN===n?'on':''}" onclick="S.projN=${n};go('organize')">${n} meses</button>`).join('')}</div>
       <table class="rep"><thead><tr><th>Mês</th><th>Renda prev.</th><th>Comprometido</th><th>Saldo proj.</th><th>%</th></tr></thead>
       <tbody>${projRows.join('')}</tbody></table>
-      <p class="small muted" style="margin-top:10px">Inclui parcelas contratadas, recorrências e lançamentos previstos (visão de caixa: compras no crédito entram no mês de vencimento da fatura). Meses com saldo negativo aparecem em vermelho.</p>
+      <p class="small muted" style="margin-top:10px">Inclui parcelas contratadas, recorrências e lançamentos previstos. Compras no crédito entram no mês de competência da fatura, definido pelo fechamento. Meses com saldo negativo aparecem em vermelho.</p>
     </div>`;
 }
-function projectCat(db,m,catId){ // crédito entra no mês de vencimento da fatura
+function projectCat(db,m,catId){ // crédito entra no mês de competência/fechamento da fatura
   const st=catStat(db,m,catId,'caixa');
   if(m!==curMonth())return st.tot;
   const day=+todayISO().slice(8,10);const[y,mm]=m.split('-').map(Number);const dm=daysIn(y,mm);
@@ -1423,7 +1425,7 @@ function renderReports(){
 function exportCSV(){
   const db=S.db,m=S.month;
   const rows=[['data','tipo','descricao','valor','categoria','subcategoria','forma_pagamento','conta','cartao','fatura','status','parcela']];
-  db.txs.filter(t=>inBudgetMonth(t,m)).sort((a,b)=>cmp(a.date,b.date)).forEach(t=>rows.push([t.date,t.kind,t.desc,String(t.value).replace('.',','),
+  db.txs.filter(t=>inBudgetMonth(db,t,m)).sort((a,b)=>cmp(a.date,b.date)).forEach(t=>rows.push([t.date,t.kind,t.desc,String(t.value).replace('.',','),
     catById(db,t.catId)?.name||'',subById(db,t.subId)?.name||'',t.payMethod||'',accById(db,t.accountId)?.name||'',
     cardById(db,t.cardId)?.name||'',t.invoiceKey||'',t.status,t.parcelN?`${t.parcelN}/${t.parcelTotal}`:'']));
   const csv='\ufeff'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
