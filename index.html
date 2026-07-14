@@ -398,6 +398,7 @@ const isPrev=x=>x.status==='previsto'||x.status==='pendente';
 
 function consumoTxs(db,m){return db.txs.filter(t=>t.kind==='expense'&&inM(t,m));}
 function caixaTxs(db,m){return db.txs.filter(t=>t.kind==='expense'&&(t.payMethod==='Crédito'?t.invoiceKey===m:inM(t,m)));}
+function inBudgetMonth(t,m){return t.kind==='expense'&&t.payMethod==='Crédito'?t.invoiceKey===m:inM(t,m);}
 const expTxs=(db,m,mode)=>mode==='caixa'?caixaTxs(db,m):consumoTxs(db,m);
 function renda(db,m){const xs=db.txs.filter(t=>t.kind==='income'&&inM(t,m));
   return{real:r2(xs.filter(isReal).reduce((a,t)=>a+t.value,0)),prev:r2(xs.filter(isPrev).reduce((a,t)=>a+t.value,0)),
@@ -431,11 +432,11 @@ function alerts(db,m){
   const out=[];const g=goalsFor(db,m);const rd=renda(db,m).total();
   const sum=activeCats(db).reduce((a,c)=>a+(+g[c.id]||0),0);
   if(sum>100)out.push({t:'bad',msg:`A soma das metas está em ${sum}% da renda. Ajuste para no máximo 100%.`});
-  const gr=gastoResumo(db,m);
+  const gr=gastoResumo(db,m,'caixa');
   if(rd>0&&gr.total()>rd)out.push({t:'bad',msg:`Os gastos do mês (${BRL(gr.total())}) já ultrapassam a renda (${BRL(rd)}).`});
   else if(rd>0&&gr.total()>rd*0.9)out.push({t:'warn',msg:`Mais de 90% da renda do mês já está comprometida.`});
   activeCats(db).forEach(c=>{const pct=+g[c.id]||0;if(!pct||!rd)return;
-    const lim=rd*pct/100,st=catStat(db,m,c.id);
+    const lim=rd*pct/100,st=catStat(db,m,c.id,'caixa');
     if(st.tot>lim)out.push({t:'warn',msg:`${c.icon} ${c.name} ultrapassou a meta: ${BRL(st.tot)} de ${BRL(lim)} — está consumindo orçamento de outras categorias.`});});
   return out;
 }
@@ -564,16 +565,16 @@ function donutSVG(parts,total){ // parts: [{v,color,id,label}]
 /* ================= INÍCIO ================= */
 function renderHome(){
   const db=S.db,m=S.month,t=todayISO();
-  const rd=renda(db,m),g=gastoResumo(db,m,'consumo');
+  const rd=renda(db,m),g=gastoResumo(db,m,'caixa');
   const rdT=rd.total(),comprometido=g.total();
   const saldoReal=r2(db.accounts.reduce((a,acc)=>a+accBalance(db,acc),0));
   const pct=rdT>0?Math.round(comprometido/rdT*100):0;
   const al=alerts(db,m);
   const gl=goalsFor(db,m);
-  // faturas dos cartões (fatura atual = a que ainda vai vencer)
+  // faturas do mês selecionado, organizadas pelo vencimento
   const invRows=db.cards.map(c=>{
-    const ik=invoiceKeyFor(c,t);const tot=invoiceTotal(db,c.id,ik),st=invoiceState(db,c,ik);
-    return`<button class="list-item" onclick="go('cardDetail','${c.id}')">
+    const ik=m;const tot=invoiceTotal(db,c.id,ik),st=invoiceState(db,c,ik);
+    return`<button class="list-item" onclick="S._cardIk='${ik}';S._cardCard='${c.id}';go('cardDetail','${c.id}')">
       <span class="cat-ico" style="background:${c.color}22">💳</span>
       <span class="grow"><b>${esc(c.name)}</b><br><span class="small muted">fecha ${fmtD(invoiceClosing(c,ik))} · vence ${fmtD(invoiceDue(c,ik))}</span></span>
       <span style="text-align:right"><span class="money"><b>${BRL(tot)}</b></span><br><span class="tag ${st.tag}">${st.s}</span></span></button>`;
@@ -657,7 +658,7 @@ function txBadge(x){
 }
 function renderTxs(){
   const db=S.db,m=S.month,q=S.txQ.toLowerCase(),f=S.txF;
-  let xs=db.txs.filter(x=>inM(x,m));
+  let xs=db.txs.filter(x=>inBudgetMonth(x,m));
   if(q)xs=xs.filter(x=>[x.desc,x.place,x.notes,String(x.value),catById(db,x.catId)?.name,subById(db,x.subId)?.name,x.payMethod,accById(db,x.accountId)?.name,cardById(db,x.cardId)?.name]
     .some(v=>v&&String(v).toLowerCase().includes(q)));
   if(f.status==='real')xs=xs.filter(isReal);if(f.status==='prev')xs=xs.filter(isPrev);
@@ -1033,7 +1034,7 @@ function renderOrganize(){
   const db=S.db,m=S.month,rd=renda(db,m).total(),g=goalsFor(db,m);
   const sum=activeCats(db).reduce((a,c)=>a+(+g[c.id]||0),0);
   const rows=activeCats(db).map(c=>{
-    const pct=+g[c.id]||0,lim=r2(rd*pct/100),st=catStat(db,m,c.id);
+    const pct=+g[c.id]||0,lim=r2(rd*pct/100),st=catStat(db,m,c.id,'caixa');
     const rest=r2(lim-st.tot),use=lim>0?Math.round(st.tot/lim*100):0;
     const proj=projectCat(db,m,c.id);
     return`<div class="card flat" style="padding:12px 14px">
@@ -1071,8 +1072,8 @@ function renderOrganize(){
       <p class="small muted" style="margin-top:10px">Inclui parcelas contratadas, recorrências e lançamentos previstos (visão de caixa: compras no crédito entram no mês de vencimento da fatura). Meses com saldo negativo aparecem em vermelho.</p>
     </div>`;
 }
-function projectCat(db,m,catId){ // projeção simples: realizado até hoje extrapolado + previstos
-  const st=catStat(db,m,catId);
+function projectCat(db,m,catId){ // crédito entra no mês de vencimento da fatura
+  const st=catStat(db,m,catId,'caixa');
   if(m!==curMonth())return st.tot;
   const day=+todayISO().slice(8,10);const[y,mm]=m.split('-').map(Number);const dm=daysIn(y,mm);
   return r2(Math.max(st.tot,st.real/Math.max(day,1)*dm+st.prev));
@@ -1385,14 +1386,14 @@ function deleteCategory(id){
 /* ================= RELATÓRIOS ================= */
 function renderReports(){
   const db=S.db,m=S.month,rd=renda(db,m),g=goalsFor(db,m);
-  const gc=gastoResumo(db,m,'consumo'),saldo=r2(rd.total()-gc.total());
-  const byCat=activeCats(db).map(c=>({c,st:catStat(db,m,c.id),lim:r2(rd.total()*(+g[c.id]||0)/100)})).sort((a,b)=>b.st.tot-a.st.tot);
-  const byPay={};consumoTxs(db,m).forEach(t=>{byPay[t.payMethod]=r2((byPay[t.payMethod]||0)+t.value);});
-  const recTot=r2(consumoTxs(db,m).filter(t=>t.recId).reduce((a,t)=>a+t.value,0));
-  const parcTot=r2(consumoTxs(db,m).filter(t=>t.purchaseId).reduce((a,t)=>a+t.value,0));
+  const gc=gastoResumo(db,m,'caixa'),saldo=r2(rd.total()-gc.total());
+  const byCat=activeCats(db).map(c=>({c,st:catStat(db,m,c.id,'caixa'),lim:r2(rd.total()*(+g[c.id]||0)/100)})).sort((a,b)=>b.st.tot-a.st.tot);
+  const monthExpenses=caixaTxs(db,m),byPay={};monthExpenses.forEach(t=>{byPay[t.payMethod]=r2((byPay[t.payMethod]||0)+t.value);});
+  const recTot=r2(monthExpenses.filter(t=>t.recId).reduce((a,t)=>a+t.value,0));
+  const parcTot=r2(monthExpenses.filter(t=>t.purchaseId).reduce((a,t)=>a+t.value,0));
   // anual
   const year=m.slice(0,4);const yr=[];
-  for(let i=1;i<=12;i++){const k=`${year}-${pad(i)}`;const rr=renda(db,k).total(),gg=gastoResumo(db,k).total();
+  for(let i=1;i<=12;i++){const k=`${year}-${pad(i)}`;const rr=renda(db,k).total(),gg=gastoResumo(db,k,'caixa').total();
     if(rr||gg)yr.push(`<tr><td style="text-transform:capitalize">${MESES[i-1].slice(0,3)}</td><td class="money">${BRL(rr)}</td><td class="money">${BRL(gg)}</td><td class="money ${rr-gg<0?'neg':'pos'}"><b>${BRL(r2(rr-gg))}</b></td></tr>`);}
   $('#view').innerHTML=`
     <div class="subhead"><button class="back" onclick="go('profile')" aria-label="Voltar">‹</button><h1 class="display">Relatórios</h1></div>
@@ -1407,8 +1408,8 @@ function renderReports(){
         <div><div class="small muted">Comprometido</div><b>${rd.total()?Math.round(gc.total()/rd.total()*100)+'%':'—'}</b></div>
         <div><div class="small muted">Recorrentes</div><b class="money">${BRL(recTot)}</b></div>
         <div><div class="small muted">Parcelados</div><b class="money">${BRL(parcTot)}</b></div>
-        <div><div class="small muted">Destinado a metas</div><b class="money">${BRL(catStat(db,m,'c_met').tot)}</b></div>
-        <div><div class="small muted">Aposentadoria</div><b class="money">${BRL(catStat(db,m,'c_apo').tot)}</b></div>
+        <div><div class="small muted">Destinado a metas</div><b class="money">${BRL(catStat(db,m,'c_met','caixa').tot)}</b></div>
+        <div><div class="small muted">Aposentadoria</div><b class="money">${BRL(catStat(db,m,'c_apo','caixa').tot)}</b></div>
       </div></div>
     <div class="card"><b>Metas × realizado</b>
       <table class="rep" style="margin-top:8px"><thead><tr><th>Categoria</th><th>Planejado</th><th>Gasto</th><th>Dif.</th></tr></thead><tbody>
@@ -1422,7 +1423,7 @@ function renderReports(){
 function exportCSV(){
   const db=S.db,m=S.month;
   const rows=[['data','tipo','descricao','valor','categoria','subcategoria','forma_pagamento','conta','cartao','fatura','status','parcela']];
-  db.txs.filter(t=>inM(t,m)).sort((a,b)=>cmp(a.date,b.date)).forEach(t=>rows.push([t.date,t.kind,t.desc,String(t.value).replace('.',','),
+  db.txs.filter(t=>inBudgetMonth(t,m)).sort((a,b)=>cmp(a.date,b.date)).forEach(t=>rows.push([t.date,t.kind,t.desc,String(t.value).replace('.',','),
     catById(db,t.catId)?.name||'',subById(db,t.subId)?.name||'',t.payMethod||'',accById(db,t.accountId)?.name||'',
     cardById(db,t.cardId)?.name||'',t.invoiceKey||'',t.status,t.parcelN?`${t.parcelN}/${t.parcelTotal}`:'']));
   const csv='\ufeff'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
