@@ -133,6 +133,7 @@ main#view{padding:16px 16px calc(96px + env(safe-area-inset-bottom));}
 .toggle2 button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .alertbox{display:flex;gap:10px;align-items:flex-start;border-radius:var(--rs);padding:11px 13px;font-size:.88rem;margin-bottom:8px;font-weight:600}
 .alertbox.warn{background:var(--warn-soft);color:var(--warn)} .alertbox.bad{background:var(--danger-soft);color:var(--danger)}
+.alertbox.info{background:var(--info-soft);color:var(--info)}
 .subhead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .subhead .back{width:42px;height:42px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:1.2rem}
 .subhead h1{font-size:1.3rem}
@@ -583,7 +584,8 @@ function renderHome(){
   }).join('');
   // vencimentos próximos (7 dias): pendentes/previstos não-crédito + faturas
   const lim7=addDays(t,7);
-  const venc=db.txs.filter(x=>x.kind==='expense'&&x.payMethod!=='Crédito'&&(x.status==='previsto'||x.status==='pendente')&&x.date<=lim7)
+  const venc=db.txs.filter(x=>x.kind==='expense'&&x.payMethod!=='Crédito'&&(x.status==='previsto'||x.status==='pendente')&&inBudgetMonth(db,x,m)
+      &&(m!==curMonth()||isLate(x)||(x.date>=t&&x.date<=lim7)))
     .sort((a,b)=>cmp(a.date,b.date)).slice(0,5);
   const vencRows=venc.map(x=>`<button class="list-item" onclick="sheetTx('${x.id}')">
       <span class="cat-ico" style="background:${catById(db,x.catId)?.color||'#888'}22">${catById(db,x.catId)?.icon||'🧾'}</span>
@@ -623,6 +625,10 @@ function renderHome(){
       <div><div class="small muted">Saldo real nas contas</div><div class="money ${saldoReal<0?'neg':'pos'}" style="font-weight:800">${BRL(saldoReal)}</div><div class="small muted">${db.accounts.length} ${db.accounts.length===1?'conta':'contas'}</div></div>
       <div><div class="small muted">Gastos realizados</div><div class="money" style="font-weight:700">${BRL(g.real)}</div></div>
       <div><div class="small muted">Gastos previstos</div><div class="money wrn" style="font-weight:700">${BRL(g.prev)}</div></div>
+    </div>
+    <div class="grid2" style="margin-top:12px;text-align:left">
+      <div class="stat"><div class="small muted">Gastos totais</div><div class="v money">${BRL(comprometido)}</div><div class="small muted">realizados + previstos</div></div>
+      <div class="stat"><div class="small muted">Ainda disponível no mês</div><div class="v money ${rdT-comprometido<0?'neg':'pos'}">${BRL(r2(rdT-comprometido))}</div><div class="small muted">renda menos gastos totais</div></div>
     </div>
   </div>
   ${db.cards.length?`<div class="section-title">Faturas <button class="btn sm sec" onclick="go('cards')">ver cartões</button></div><div class="card flat" style="padding:4px 14px">${invRows}</div>`:''}
@@ -756,9 +762,10 @@ function sheetExpense(opt={}){
       </div>
     </div>
     ${opt.rec?`<div class="grid2"><div><label>Frequência</label><select id="fFreq"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal</option><option value="anual">Anual</option></select></div>
-      <div><label>Repetições (opcional)</label><input id="fTimes" type="number" min="1" placeholder="sem fim"></div></div>
-      <div class="grid2"><div><label>Término (opcional)</label><input id="fEnd" type="date"></div>
+      <div><label>Quantidade total</label><input id="fTimes" type="number" min="1" max="120" placeholder="sem limite"></div></div>
+      <div class="grid2"><div><label>Ou terminar em</label><input id="fEnd" type="date"></div>
       <div><label>Confirmação</label><select id="fAuto"><option value="1">Lançar automaticamente</option><option value="0">Exigir confirmação</option></select></div></div>`:''}
+    ${opt.rec?`<div class="alertbox info" id="fRecPreview" style="margin-top:10px"><span>📅</span><span>Sem limite: continuará nos meses seguintes.</span></div>`:''}
     <label>Descrição</label><input id="fDesc" placeholder="Ex.: Mercado, Uber, Aluguel…">
     <div class="grid2"><div><label>Data</label><input id="fDate" type="date" value="${todayISO()}"></div>
       <div><label>Estabelecimento (opc.)</label><input id="fPlace"></div></div>
@@ -771,7 +778,23 @@ function sheetExpense(opt={}){
   ['fVal','fParcN','fParcTot'].forEach(i=>$('#'+i)?.addEventListener('input',()=>{
     const v=+($('#fParcTot').value||$('#fVal').value||0),n=+($('#fParcN').value||1);
     if(v&&n>1)$('#fParcInfo').textContent=`${n}× de ${BRL(v/n)} — parcelas distribuídas nas próximas faturas.`;}));
+  if(opt.rec){
+    const upd=()=>updateRecurrencePreview();
+    $('#fTimes').addEventListener('input',()=>{if($('#fTimes').value)$('#fEnd').value='';upd();});
+    $('#fEnd').addEventListener('input',()=>{if($('#fEnd').value)$('#fTimes').value='';upd();});
+    $('#fFreq').addEventListener('change',upd);$('#fDate').addEventListener('input',upd);upd();
+  }
   setTimeout(()=>$('#fVal').focus(),60);
+}
+function updateRecurrencePreview(){
+  const box=$('#fRecPreview');if(!box)return;
+  const start=$('#fDate').value||todayISO(),times=Math.max(0,Math.floor(+$('#fTimes').value||0)),end=$('#fEnd').value||null;
+  if(!times&&!end){box.innerHTML='<span>📅</span><span>Sem limite: continuará nos meses seguintes.</span>';return;}
+  const rec={freq:$('#fFreq').value,startDate:start,day:+start.slice(8,10),times:times||null,endDate:end};
+  const span=rec.freq==='anual'?Math.max(24,(times||2)*12):rec.freq==='mensal'?Math.max(24,times||24):24;
+  const dates=occDates(rec,end?mk(end):addMonths(mk(start),span));
+  if(!dates.length){box.innerHTML='<span>⚠️</span><span>A data de término precisa ser igual ou posterior ao primeiro lançamento.</span>';return;}
+  box.innerHTML=`<span>✅</span><span>Serão <b>${dates.length} lançamento(s)</b>: de ${fmtD(dates[0])} até ${fmtD(dates[dates.length-1])}.${times===2&&rec.freq==='mensal'?'<br>O primeiro entra neste mês e o segundo no próximo.':''}</span>`;
 }
 function addPayMethod(){
   const n=prompt('Nome da nova forma de pagamento:');
@@ -791,8 +814,10 @@ function saveExpense(isRec){
   if(pay==='Crédito'&&!cardId)return toast('Cadastre um cartão antes de lançar no crédito.');
   store.set('last_'+S.uid,{cat:catId,pay});
   if(isRec){
+    const times=Math.max(0,Math.floor(+$('#fTimes').value||0)),endDate=$('#fEnd').value||null;
+    if(endDate&&endDate<date)return toast('A data de término deve ser posterior ao primeiro lançamento.');
     db.recs.push({id:uid(),kind:'expense',desc,value:v,catId,subId,freq:$('#fFreq').value,day:+date.slice(8,10),
-      startDate:date,endDate:$('#fEnd').value||null,times:+$('#fTimes').value||null,payMethod:pay,accountId,cardId,
+      startDate:date,endDate,times:times||null,payMethod:pay,accountId,cardId,
       autoConfirm:$('#fAuto').value==='1',paused:false,deletedKeys:[]});
     genRecurrences(db);saveDB();closeSheet();toast('Recorrência criada! Lançamentos futuros aparecem como previstos.');go(S.view);return;
   }
@@ -908,7 +933,7 @@ function sheetTx(id){
     card?['Cartão',esc(card.name)+(x.invoiceKey?` · fatura ${mShort(x.invoiceKey)}`:'')]:null,
     acc?['Conta',esc(acc.name)]:null,
     x.parcelN?['Parcela',`${x.parcelN} de ${x.parcelTotal}`]:null,
-    rec?['Recorrência',rec.freq]:null,
+    rec?['Recorrência',`${rec.freq} · ${rec.times?rec.times+' lançamentos':rec.endDate?'até '+fmtD(rec.endDate):'sem limite'}`]:null,
     x.place?['Estabelecimento',esc(x.place)]:null,x.notes?['Obs.',esc(x.notes)]:null
   ].filter(Boolean);
   openSheet(`<h2>${esc(x.desc)} ${txBadge(x)}</h2>
@@ -917,12 +942,32 @@ function sheetTx(id){
       ${x.status==='pendente'?`<button class="btn" onclick="confirmTx('${x.id}')">Confirmar como pago</button>`:''}
       ${x.status==='previsto'&&!x.purchaseId?`<button class="btn" onclick="confirmTx('${x.id}')">Marcar como realizado</button>`:''}
       ${x.kind!=='transfer'&&x.kind!=='pgto_fatura'?`<button class="btn sec" onclick="sheetEditTx('${x.id}')">Editar</button>`:''}
+      ${rec?`<button class="btn sec" onclick="sheetRecurrenceLimits('${rec.id}')">Configurar duração da recorrência</button>`:''}
       ${x.purchaseId?`<button class="btn sec" onclick="sheetPurchase('${x.purchaseId}')">Ver compra parcelada</button>`:''}
       ${card&&x.kind==='expense'?`<button class="btn sec" onclick="sheetMoveInvoice('${x.id}')">Mudar fatura da compra</button>`:''}
       <button class="btn dngr" onclick="delTx('${x.id}')">Excluir</button>
     </div>`);
 }
 function confirmTx(id){const x=S.db.txs.find(t=>t.id===id);x.status='realizado';saveDB();closeSheet();toast('Confirmado ✓');go(S.view);}
+function sheetRecurrenceLimits(recId){
+  const r=S.db.recs.find(x=>x.id===recId);if(!r)return;
+  openSheet(`<h2>Limite da recorrência</h2><p class="small muted">Defina a quantidade total desde o primeiro lançamento ou uma data final. Deixe os dois vazios para continuar sem limite.</p>
+    <label>Quantidade total de lançamentos</label><input id="rlTimes" type="number" min="1" max="120" value="${r.times||''}" placeholder="sem limite">
+    <label>Ou terminar em</label><input id="rlEnd" type="date" value="${r.endDate||''}" min="${r.startDate}">
+    <p class="small muted" style="margin:10px 0">Início da série: ${fmtD(r.startDate)} · frequência ${r.freq}.</p>
+    <button class="btn" onclick="saveRecurrenceLimits('${recId}')">Salvar limite</button><button class="btn sec" style="margin-top:8px" onclick="closeSheet()">Cancelar</button>`);
+  $('#rlTimes').addEventListener('input',()=>{if($('#rlTimes').value)$('#rlEnd').value='';});
+  $('#rlEnd').addEventListener('input',()=>{if($('#rlEnd').value)$('#rlTimes').value='';});
+}
+function saveRecurrenceLimits(recId){
+  const db=S.db,r=db.recs.find(x=>x.id===recId);if(!r)return;
+  const times=Math.max(0,Math.floor(+$('#rlTimes').value||0)),endDate=$('#rlEnd').value||null;
+  if(endDate&&endDate<r.startDate)return toast('A data final não pode ser anterior ao início.');
+  r.times=times||null;r.endDate=endDate;
+  const allowed=new Set(occDates(r,addMonths(curMonth(),12)));
+  db.txs=db.txs.filter(t=>t.recId!==recId||t.date<todayISO()||allowed.has(t.date));
+  genRecurrences(db);saveDB();closeSheet();toast('Duração atualizada ✓');go(S.view);
+}
 function sheetMoveInvoice(id){
   const x=S.db.txs.find(t=>t.id===id);const opts=[];for(let i=-1;i<=6;i++)opts.push(addMonths(curMonth(),i));
   openSheet(`<h2>Mudar fatura</h2><p class="small muted">Use quando o banco processou a compra em outra fatura.</p>
