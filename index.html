@@ -1140,6 +1140,7 @@ function copyPrevGoals(){
 /* ================= PLANOS PARA JUNTAR DINHEIRO ================= */
 const savingsTotal=(db,id)=>r2(db.txs.filter(t=>t.savingsGoalId===id).reduce((a,t)=>a+t.value,0));
 function goalForecast(goal,saved){
+  if(!goal.target||+goal.target<=0)return'Sem valor-alvo · continue guardando no seu ritmo';
   const monthly=+goal.monthly||0,remaining=Math.max(0,goal.target-saved);
   if(!remaining)return'Meta alcançada!';
   if(!monthly)return'Defina um aporte mensal para ver a previsão';
@@ -1149,30 +1150,30 @@ function goalForecast(goal,saved){
 function renderPlan(){
   const db=S.db,goals=db.savingsGoals||[];
   const savedAll=r2(goals.reduce((a,g)=>a+savingsTotal(db,g.id),0));
-  const targetAll=r2(goals.reduce((a,g)=>a+(+g.target||0),0));
+  const targetGoals=goals.filter(g=>+g.target>0),targetAll=r2(targetGoals.reduce((a,g)=>a+(+g.target||0),0));
   const cards=goals.map(g=>{
-    const saved=savingsTotal(db,g.id),pct=g.target?Math.min(100,Math.round(saved/g.target*100)):0;
-    const cat=catById(db,g.catId),remaining=Math.max(0,r2(g.target-saved));
+    const saved=savingsTotal(db,g.id),hasTarget=+g.target>0,pct=hasTarget?Math.min(100,Math.round(saved/g.target*100)):0;
+    const cat=catById(db,g.catId),remaining=hasTarget?Math.max(0,r2(g.target-saved)):null;
     return`<div class="card goal-card" style="border-left-color:${g.color||cat?.color||'var(--primary)'}">
-      <div class="row"><div class="goal-ring" style="--p:${pct}%;--primary:${g.color||cat?.color||'#0E6B4F'}"><span>${pct}%</span></div>
+      <div class="row"><div class="goal-ring" style="--p:${pct}%;--primary:${g.color||cat?.color||'#0E6B4F'};${hasTarget?'':'background:var(--surface2)'}"><span>${hasTarget?pct+'%':'∞'}</span></div>
         <div class="grow"><div class="row between"><b>${g.icon||'🎯'} ${esc(g.name)}</b><button class="btn sm sec" onclick="sheetSavingsGoal('${g.id}')">✏️</button></div>
-          <div class="big money" style="font-size:1.25rem;margin-top:3px">${BRL(saved)} <span class="small muted">de ${BRL(g.target)}</span></div>
-          <div class="small muted">Faltam ${BRL(remaining)}</div></div></div>
-      <div class="bar" style="height:12px;margin:14px 0 8px"><i style="width:${pct}%;background:${g.color||cat?.color||'var(--primary)'}"></i></div>
-      <div class="row between small"><span class="muted">${cat?.icon||'🏷️'} ${esc(cat?.name||'Categoria removida')} · ${BRL(g.monthly||0)}/mês</span><b class="${pct>=100?'pos':''}">${goalForecast(g,saved)}</b></div>
+          <div class="big money" style="font-size:1.25rem;margin-top:3px">${BRL(saved)} ${hasTarget?`<span class="small muted">de ${BRL(g.target)}</span>`:'<span class="small muted">guardados</span>'}</div>
+          <div class="small muted">${hasTarget?'Faltam '+BRL(remaining):'Planejamento sem meta definida'}</div></div></div>
+      ${hasTarget?`<div class="bar" style="height:12px;margin:14px 0 8px"><i style="width:${pct}%;background:${g.color||cat?.color||'var(--primary)'}"></i></div>`:'<div style="height:10px"></div>'}
+      <div class="row between small"><span class="muted">${cat?.icon||'🏷️'} ${esc(cat?.name||'Categoria removida')} · ${g.monthly?BRL(g.monthly)+'/mês':'sem aporte mensal fixo'}</span><b class="${hasTarget&&pct>=100?'pos':''}">${goalForecast(g,saved)}</b></div>
       <button class="btn sm" style="margin-top:12px" onclick="sheetSaveMoney('${g.id}')">＋ Guardar dinheiro</button>
     </div>`}).join('');
   $('#view').innerHTML=`<div class="tophead"><div><h1 class="display" style="font-size:1.35rem">Planejar</h1><div class="small muted">Transforme planos em progresso</div></div>
     <button class="btn sm" onclick="sheetSavingsGoal()">＋ Novo plano</button></div>
     <div class="card hero-plan"><div class="small muted">Total guardado nos seus planos</div><div class="big money" style="font-size:2rem">${BRL(savedAll)}</div>
-      <div class="small muted">${goals.length?`${goals.length} ${goals.length===1?'objetivo':'objetivos'} · ${BRL(targetAll)} em metas`:'Crie seu primeiro objetivo e comece a guardar'}</div></div>
+      <div class="small muted">${goals.length?`${goals.length} ${goals.length===1?'objetivo':'objetivos'}${targetGoals.length?' · '+BRL(targetAll)+' em metas':' · planejamentos sem valor-alvo'}`:'Crie seu primeiro objetivo e comece a guardar'}</div></div>
     ${cards||`<div class="card" style="text-align:center;padding:30px 20px"><div style="font-size:3rem">🏝️</div><h2>Qual é o seu próximo plano?</h2><p class="muted" style="margin:6px 0 16px">Uma viagem, reserva de emergência ou aquela compra especial.</p><button class="btn" onclick="sheetSavingsGoal()">Criar primeiro planejamento</button></div>`}`;
 }
 function sheetSavingsGoal(id){
   const db=S.db,g=id?db.savingsGoals.find(x=>x.id===id):null;
   openSheet(`<h2>${g?'Editar planejamento':'Novo planejamento'}</h2>
     <label>Nome do objetivo</label><input id="sgName" value="${esc(g?.name||'')}" placeholder="Ex.: Viagem para o Nordeste">
-    <div class="grid2"><div><label>Valor da meta</label><input id="sgTarget" type="number" min="1" step="0.01" value="${g?.target||''}" placeholder="2500"></div>
+    <div class="grid2"><div><label>Valor da meta <span class="muted">(opcional)</span></label><input id="sgTarget" type="number" min="0" step="0.01" value="${g?.target||''}" placeholder="deixe em branco"></div>
     <div><label>Quanto pretende guardar/mês</label><input id="sgMonthly" type="number" min="0" step="0.01" value="${g?.monthly||''}" placeholder="300"></div></div>
     <label>Categoria dos aportes</label><select id="sgCat">${activeCats(db).map(c=>`<option value="${c.id}" ${g?.catId===c.id?'selected':''}>${c.icon} ${esc(c.name)}</option>`).join('')}</select>
     <label>Ícone</label><div class="chips" id="sgIcons">${['🏝️','🏠','🚗','🎓','🛡️','🎁','🎯','💡'].map(ic=>`<button class="chip ${(g?.icon||'🏝️')===ic?'on':''}" data-i="${ic}" onclick="document.querySelectorAll('#sgIcons .chip').forEach(b=>b.classList.toggle('on',b===this))">${ic}</button>`).join('')}</div>
@@ -1180,8 +1181,8 @@ function sheetSavingsGoal(id){
     ${g?`<button class="btn dngr" style="margin-top:8px" onclick="deleteSavingsGoalAsk('${id}')">Excluir planejamento</button>`:''}`);
 }
 function saveSavingsGoal(id){
-  const db=S.db,name=$('#sgName').value.trim(),target=r2(+$('#sgTarget').value),monthly=r2(+$('#sgMonthly').value),catId=$('#sgCat').value;
-  if(!name)return toast('Dê um nome ao planejamento.');if(!target)return toast('Informe o valor da meta.');
+  const db=S.db,name=$('#sgName').value.trim(),targetValue=+$('#sgTarget').value,target=targetValue>0?r2(targetValue):null,monthly=r2(+$('#sgMonthly').value),catId=$('#sgCat').value;
+  if(!name)return toast('Dê um nome ao planejamento.');if(targetValue<0)return toast('A meta não pode ser negativa.');
   const data={name,target,monthly,catId,icon:document.querySelector('#sgIcons .on')?.dataset.i||'🎯',color:catById(db,catId)?.color};
   if(id)Object.assign(db.savingsGoals.find(x=>x.id===id),data);else db.savingsGoals.push({id:uid(),...data,createdAt:todayISO()});
   saveDB();closeSheet();toast('Planejamento salvo ✓');go('plan');
