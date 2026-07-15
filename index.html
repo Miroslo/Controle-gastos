@@ -657,6 +657,7 @@ function openCatDetail(catId){
 function payMethods(db){return[...PAY_BASE,...db.payMethods];}
 function txBadge(x){
   if(x.kind==='income')return'<span class="tag ok">renda</span>';
+  if(x.kind==='saving_seed')return'<span class="tag info">valor já guardado</span>';
   if(x.kind==='transfer')return'<span class="tag info">transferência</span>';
   if(x.kind==='pgto_fatura')return'<span class="tag info">pgto. fatura</span>';
   if(isLate(x))return'<span class="tag bad">atrasada</span>';
@@ -679,11 +680,11 @@ function renderTxs(){
     <div class="small muted" style="margin:14px 4px 4px;font-weight:700">${fmtD(d)}</div>
     <div class="card flat" style="padding:2px 14px">${arr.map(x=>{
       const c=catById(db,x.catId);
-      const icon=x.kind==='income'?'💰':x.kind==='transfer'?'🔁':x.kind==='pgto_fatura'?'💳':(c?.icon||'🧾');
+      const icon=x.kind==='income'?'💰':x.kind==='saving_seed'?'🌱':x.kind==='transfer'?'🔁':x.kind==='pgto_fatura'?'💳':(c?.icon||'🧾');
       const bg=x.kind==='expense'?(c?.color||'#888'):'var(--primary)';
       const sub=[x.parcelN?`parcela ${x.parcelN}/${x.parcelTotal}`:'',x.recId?'recorrente':'',x.payMethod||'',
         x.cardId?cardById(db,x.cardId)?.name:accById(db,x.accountId)?.name].filter(Boolean).join(' · ');
-      const sign=x.kind==='income'?'+':x.kind==='transfer'?'':'−';
+      const sign=x.kind==='income'?'+':(x.kind==='transfer'||x.kind==='saving_seed')?'':'−';
       return`<button class="list-item" onclick="sheetTx('${x.id}')">
         <span class="cat-ico" style="background:${bg}22">${icon}</span>
         <span class="grow"><b>${esc(x.desc)}</b><br><span class="small muted">${esc(sub)}</span></span>
@@ -1137,7 +1138,7 @@ function copyPrevGoals(){
 }
 
 /* ================= PLANOS PARA JUNTAR DINHEIRO ================= */
-const savingsTotal=(db,id)=>r2(db.txs.filter(t=>t.kind==='expense'&&t.savingsGoalId===id).reduce((a,t)=>a+t.value,0));
+const savingsTotal=(db,id)=>r2(db.txs.filter(t=>t.savingsGoalId===id).reduce((a,t)=>a+t.value,0));
 function goalForecast(goal,saved){
   const monthly=+goal.monthly||0,remaining=Math.max(0,goal.target-saved);
   if(!remaining)return'Meta alcançada!';
@@ -1189,17 +1190,20 @@ function sheetSaveMoney(goalId){
   const db=S.db;if(!db.savingsGoals.length)return openSheet(`<h2>Crie um planejamento primeiro</h2><p class="muted small">Para guardar dinheiro, defina o objetivo e o valor que deseja alcançar.</p><button class="btn" style="margin-top:14px" onclick="sheetSavingsGoal()">Criar planejamento</button>`);
   openSheet(`<h2>🌱 Guardar dinheiro</h2><label>Planejamento</label><select id="svGoal">${db.savingsGoals.map(g=>`<option value="${g.id}" ${goalId===g.id?'selected':''}>${g.icon} ${esc(g.name)}</option>`).join('')}</select>
     <label>Valor do aporte</label>${moneyInput('svValue','')}<div class="grid2"><div><label>Data</label><input id="svDate" type="date" value="${todayISO()}"></div><div><label>Conta de origem</label><select id="svAcc"><option value="">Sem conta</option>${db.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div></div>
-    <p class="small muted" style="margin:10px 0">O aporte também será registrado como gasto na categoria definida no planejamento.</p><button class="btn" onclick="saveMoney()">Guardar agora</button>`);
+    <label class="row" style="margin:14px 0 4px"><input type="checkbox" id="svNoBalance" style="width:22px;min-height:22px"> &nbsp;<b>Não descontar no saldo</b></label>
+    <p class="small muted" id="svHelp" style="margin:6px 0 12px">O aporte será registrado como gasto na categoria definida e descontado da conta selecionada.</p><button class="btn" onclick="saveMoney()">Guardar agora</button>`);
+  $('#svNoBalance').addEventListener('change',e=>{const off=e.target.checked;$('#svAcc').disabled=off;if(off)$('#svAcc').value='';$('#svHelp').textContent=off?'Use para cadastrar um valor que já estava guardado. Ele aumenta o planejamento, mas não altera contas nem gastos do mês.':'O aporte será registrado como gasto na categoria definida e descontado da conta selecionada.';});
 }
 function saveMoney(){
   const db=S.db,g=db.savingsGoals.find(x=>x.id===$('#svGoal').value),v=r2(+$('#svValue').value),date=$('#svDate').value||todayISO();
   if(!g||!v)return toast('Informe o planejamento e o valor.');
-  db.txs.push({id:uid(),kind:'expense',desc:`Aporte: ${g.name}`,value:v,catId:g.catId,subId:null,date,payMethod:'Transferência',accountId:$('#svAcc').value||null,cardId:null,invoiceKey:null,status:date<=todayISO()?'realizado':'previsto',savingsGoalId:g.id});
-  saveDB();closeSheet();toast(`${BRL(v)} guardados em ${g.name} ✓`);go('plan');
+  const noBalance=$('#svNoBalance').checked;
+  db.txs.push({id:uid(),kind:noBalance?'saving_seed':'expense',desc:noBalance?`Valor já guardado: ${g.name}`:`Aporte: ${g.name}`,value:v,catId:g.catId,subId:null,date,payMethod:noBalance?'Saldo anterior':'Transferência',accountId:noBalance?null:($('#svAcc').value||null),cardId:null,invoiceKey:null,status:date<=todayISO()?'realizado':'previsto',savingsGoalId:g.id,noBalance});
+  saveDB();closeSheet();toast(noBalance?`${BRL(v)} adicionados sem alterar o saldo ✓`:`${BRL(v)} guardados em ${g.name} ✓`);go('plan');
 }
 function deleteSavingsGoalAsk(id){
   const g=S.db.savingsGoals.find(x=>x.id===id),n=S.db.txs.filter(t=>t.savingsGoalId===id).length;
-  openSheet(`<h2>Excluir "${esc(g.name)}"?</h2><p class="muted small">O planejamento será removido. Os ${n} aporte(s) já registrados continuarão no histórico de gastos.</p><button class="btn dngr" style="margin-top:14px" onclick="deleteSavingsGoal('${id}')">Sim, excluir planejamento</button><button class="btn sec" style="margin-top:8px" onclick="closeSheet()">Cancelar</button>`);
+  openSheet(`<h2>Excluir "${esc(g.name)}"?</h2><p class="muted small">O planejamento será removido. Os ${n} aporte(s) já registrados continuarão no histórico de lançamentos.</p><button class="btn dngr" style="margin-top:14px" onclick="deleteSavingsGoal('${id}')">Sim, excluir planejamento</button><button class="btn sec" style="margin-top:8px" onclick="closeSheet()">Cancelar</button>`);
 }
 function deleteSavingsGoal(id){S.db.savingsGoals=S.db.savingsGoals.filter(g=>g.id!==id);saveDB();closeSheet();toast('Planejamento excluído');go('plan');}
 
